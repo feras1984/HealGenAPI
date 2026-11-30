@@ -8,6 +8,8 @@ import { useAppSelector, useAppDispatch } from "@/Redux/Store/hook";
 import { setDirection, setLanguage } from "@/Redux/Reducers/LanguageSlice/LanguageSlice";
 import AppRoot from "@/AppRoot";
 import { getUser } from "@/Redux/Reducers/UserSlice/UserSlice";
+import NotificationsDrawer from "@/Components/Notifications/NotificationsDrawer";
+import useNotificationPolling from "@/Hooks/useNotificationPolling";
 import { useTranslation } from "react-i18next";
 
 const AdminLayout = ({ children }: PropsWithChildren<{ header?: ReactNode }>) => {
@@ -18,6 +20,8 @@ const AdminLayout = ({ children }: PropsWithChildren<{ header?: ReactNode }>) =>
     const dispatch = useAppDispatch();
     const pageProps = usePage().props as any;
     const { i18n } = useTranslation();
+
+    useNotificationPolling();
 
     // Sync language from Inertia page props if passed
     useEffect(() => {
@@ -140,6 +144,7 @@ const AdminLayout = ({ children }: PropsWithChildren<{ header?: ReactNode }>) =>
                         {children}
                     </Box>
                 </Box>
+                <NotificationsDrawer />
             </Box>
         </AppRoot>
     );

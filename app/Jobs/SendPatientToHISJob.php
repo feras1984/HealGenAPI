@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Events\Test\TestHisDispatchFailedEvent;
+use App\Models\PatientHeader;
 use App\Services\PatientService;
 use App\Services\HL7Service;
 use App\Services\HISService;
@@ -101,5 +103,17 @@ class SendPatientToHISJob implements ShouldQueue
 
         app(PatientService::class)
             ->markAsFailedToSend($this->patientHeaderId);
+
+        try {
+            $patientHeader = PatientHeader::find($this->patientHeaderId);
+            if ($patientHeader) {
+                TestHisDispatchFailedEvent::dispatch($patientHeader);
+            }
+        } catch (\Throwable $notifyException) {
+            logger()->error('Failed to dispatch TestHisDispatchFailedEvent', [
+                'patient_header_id' => $this->patientHeaderId,
+                'error' => $notifyException->getMessage(),
+            ]);
+        }
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Services\InspectorService;
 
+use App\Events\Test\TestForwardedByInspectorEvent;
+use App\Events\Test\TestRetestRequestedEvent;
 use App\Models\Device;
 use App\Models\Location;
 use App\Models\PatientHeader;
@@ -273,7 +275,9 @@ class InspectorService
             throw new InvalidArgumentException("Test #{$patientHeader->Id} is no longer pending inspection. Current status: {$patientHeader->Status}");
         }
 
-        return DB::transaction(function () use ($patientHeader, $user, $testLocationId) {
+        $createdAction = null;
+
+        $result = DB::transaction(function () use ($patientHeader, $user, $testLocationId, &$createdAction) {
             $patientHeader->refresh();
             $this->verifyInspectorTestAuthorization($user, $patientHeader);
 
@@ -290,7 +294,7 @@ class InspectorService
             $adminRef = $user->reference()->first();
             $roleName = $adminRef && isset($adminRef->role) ? $adminRef->role : 'Inspector';
 
-            PatientTestAction::create([
+            $createdAction = PatientTestAction::create([
                 'patient_header_id' => $patientHeader->Id,
                 'location_id' => $testLocationId,
                 'user_id' => $user->id,
@@ -314,6 +318,16 @@ class InspectorService
                 'kpis' => $this->getDashboardKPIs($user, $user->getAssignedLocationId()),
             ];
         });
+
+        if ($createdAction) {
+            try {
+                TestForwardedByInspectorEvent::dispatch($patientHeader, $user, $createdAction);
+            } catch (\Throwable $e) {
+                logger()->error("Failed to dispatch TestForwardedByInspectorEvent for test #{$patientHeader->Id}: " . $e->getMessage());
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -375,7 +389,7 @@ class InspectorService
                     $patientHeader->Status = $newStatus;
                     $patientHeader->save();
 
-                    PatientTestAction::create([
+                    $actionRecord = PatientTestAction::create([
                         'patient_header_id' => $patientHeader->Id,
                         'location_id' => $testLocationId,
                         'user_id' => $user->id,
@@ -394,11 +408,19 @@ class InspectorService
                         "Bulk accepted test #{$patientHeader->Id}. Status changed from {$previousStatus} to {$newStatus}."
                     );
 
-                    return ['accepted' => true];
+                    return ['accepted' => true, 'action' => $actionRecord];
                 });
 
                 if ($outcome['accepted']) {
                     $acceptedIds[] = $patientHeader->Id;
+
+                    if (!empty($outcome['action'])) {
+                        try {
+                            TestForwardedByInspectorEvent::dispatch($patientHeader, $user, $outcome['action']);
+                        } catch (\Throwable $e) {
+                            logger()->error("Failed to dispatch TestForwardedByInspectorEvent for bulk-accepted test #{$patientHeader->Id}: " . $e->getMessage());
+                        }
+                    }
                 } else {
                     $skipped[] = [
                         'id' => $patientHeader->Id,
@@ -449,7 +471,9 @@ class InspectorService
             throw new InvalidArgumentException("Test #{$patientHeader->Id} is no longer pending inspection. Current status: {$patientHeader->Status}");
         }
 
-        return DB::transaction(function () use ($patientHeader, $user, $trimmedReason, $testLocationId) {
+        $createdAction = null;
+
+        $result = DB::transaction(function () use ($patientHeader, $user, $trimmedReason, $testLocationId, &$createdAction) {
             $patientHeader->refresh();
             $this->verifyInspectorTestAuthorization($user, $patientHeader);
 
@@ -466,7 +490,7 @@ class InspectorService
             $adminRef = $user->reference()->first();
             $roleName = $adminRef && isset($adminRef->role) ? $adminRef->role : 'Inspector';
 
-            PatientTestAction::create([
+            $createdAction = PatientTestAction::create([
                 'patient_header_id' => $patientHeader->Id,
                 'location_id' => $testLocationId,
                 'user_id' => $user->id,
@@ -490,6 +514,16 @@ class InspectorService
                 'kpis' => $this->getDashboardKPIs($user, $user->getAssignedLocationId()),
             ];
         });
+
+        if ($createdAction) {
+            try {
+                TestRetestRequestedEvent::dispatch($patientHeader, $user, $createdAction);
+            } catch (\Throwable $e) {
+                logger()->error("Failed to dispatch TestRetestRequestedEvent for test #{$patientHeader->Id}: " . $e->getMessage());
+            }
+        }
+
+        return $result;
     }
 
     /**

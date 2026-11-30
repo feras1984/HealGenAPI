@@ -3,6 +3,8 @@
 namespace App\Services\DeviceImportService;
 
 use App\Enums\IngestionSourceEnum;
+use App\Events\Test\TestImportedEvent;
+use App\Models\PatientHeader;
 use App\Services\PatientService\TestAttachmentStorageService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -201,6 +203,17 @@ class DeviceImportService
                     'has_pdf_attachment' => $reportPdf !== null,
                 ]
             );
+
+            try {
+                $importedHeader = PatientHeader::find($result['patient_header_id']);
+                if ($importedHeader) {
+                    TestImportedEvent::dispatch($importedHeader);
+                }
+            } catch (Throwable $notifyException) {
+                Log::error('Failed to dispatch TestImportedEvent: ' . $notifyException->getMessage(), [
+                    'patient_header_id' => $result['patient_header_id'],
+                ]);
+            }
 
             return $result;
 

@@ -11,6 +11,8 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationInspectorController;
 use App\Http\Controllers\MonitorController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\NotificationReviewController;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SupervisorController;
@@ -28,6 +30,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['admin.auth'])->group(function () {
+    // Notification Center JSON API Routes (Ownership-Scoped via NotificationPolicy & AppNotification)
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('admin.notifications.index');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('admin.notifications.unread-count');
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('admin.notifications.read');
+    Route::patch('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread'])->name('admin.notifications.unread');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('admin.notifications.mark-all-read');
+    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->name('admin.notifications.destroy');
+
     // JSON Data Endpoints
     Route::get('/employee/data', [DashboardRouterController::class, 'employeeData'])->name('admin.employee.data');
     Route::get('/admin/dashboard/data', [DashboardRouterController::class, 'adminData'])->name('admin.dashboard.data');
@@ -136,6 +146,11 @@ Route::get('/login', function (\Illuminate\Http\Request $request) {
 
 // Bare Page Routes Redirect to Locale Prefix
 Route::middleware(['admin.auth'])->group(function () {
+    Route::get('/notifications/{notification}', function (\Illuminate\Http\Request $request, string $notification) {
+        $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
+        $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
+        return redirect("/{$locale}/notifications/{$notification}");
+    })->whereUuid('notification');
     Route::get('/tests/{patient}', function (\Illuminate\Http\Request $request, $patient) {
         $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
         $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
@@ -235,6 +250,7 @@ Route::prefix('{locale}')
     ->middleware(['language', 'admin.auth'])
     ->group(function () {
         Route::get('/', [DashboardRouterController::class, 'index'])->name('admin.home');
+        Route::get('/notifications/{notification}', [NotificationReviewController::class, 'show'])->name('admin.notifications.review');
         Route::get('/monitor', [MonitorController::class, 'index'])->name('admin.monitor');
         Route::get('/tests', [PatientController::class, 'index'])->name('patient.test');
         Route::get('/tests/{patient}', [PatientController::class, 'show'])->name('patient.show');

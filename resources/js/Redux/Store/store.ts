@@ -10,6 +10,7 @@ import CartReducer from "@/Redux/Reducers/CartSlice/CartSlice";
 import MapReducer from "@/Redux/Reducers/MapSlice/MapSlice";
 import LocaleProductReducer from "@/Redux/Reducers/LocaleProductSlice/LocaleProductSlice";
 import CouponReducer from "@/Redux/Reducers/CouponSlice/CouponSlice";
+import NotificationReducer from "@/Redux/Reducers/NotificationSlice/NotificationSlice";
 
 export const store = configureStore({
     reducer: {
@@ -24,6 +25,7 @@ export const store = configureStore({
         map: MapReducer,
         products: LocaleProductReducer,
         coupon: CouponReducer,
+        notifications: NotificationReducer,
     },
 })
 

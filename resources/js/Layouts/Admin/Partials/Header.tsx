@@ -5,6 +5,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useAppSelector, useAppDispatch } from "@/Redux/Store/hook";
 import { setMode } from "@/Redux/Reducers/ThemeSlice/ThemeSlice";
 import LanguageDropdown from "@/Layouts/Admin/Partials/LanguageDropdown";
+import NotificationBell from "@/Components/Notifications/NotificationBell";
 import { IconButton, Box } from "@mui/material";
 import Icon from "@/Components/Icon/Icon";
 import { useTranslation } from "react-i18next";
@@ -104,9 +105,7 @@ const Header: React.FC<{ handleExpand: () => void }> = ({ handleExpand }) => {
                 <IconButton onClick={handleTheme}>
                     <Icon name={dark ? "light-mode" : "dark-mode"} />
                 </IconButton>
-                <IconButton>
-                    <Icon name="notification-mui" />
-                </IconButton>
+                <NotificationBell />
                 <IconButton>
                     <Icon name="mail-mui" />
                 </IconButton>

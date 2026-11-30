@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -122,5 +123,53 @@ class User extends Authenticatable
         }
 
         return $this->activeLocationAssignment()->value('location_id');
+    }
+
+    /**
+     * Resolve the normalized lowercase Admin role for this user, if any.
+     */
+    public function getAdminRole(): ?string
+    {
+        $ref = $this->relationLoaded('reference')
+            ? $this->reference
+            : $this->reference()->first();
+
+        if (!$ref instanceof Admin || !isset($ref->role)) {
+            return null;
+        }
+
+        $role = strtolower(trim((string) $ref->role));
+
+        return $role !== '' ? $role : null;
+    }
+
+    /**
+     * Check whether this user has one of the specified Admin roles (case-insensitive).
+     *
+     * @param string|array<int, string> $roles
+     */
+    public function hasAdminRole(string|array $roles): bool
+    {
+        $currentRole = $this->getAdminRole();
+        if ($currentRole === null) {
+            return false;
+        }
+
+        $allowed = array_map(
+            fn (string $role) => strtolower(trim($role)),
+            is_array($roles) ? $roles : [$roles]
+        );
+
+        return in_array($currentRole, $allowed, true);
+    }
+
+    /**
+     * Override native DatabaseNotification relation to use HealGen's AppNotification model.
+     *
+     * @return MorphMany<AppNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(AppNotification::class, 'notifiable')->latest();
     }
 }

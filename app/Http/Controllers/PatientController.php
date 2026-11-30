@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\IngestionSourceEnum;
+use App\Events\Test\TestFileUploadedEvent;
 use App\Facades\PatientService\PatientHeaderService;
 use App\Facades\PatientService\PatientTestService;
-use App\Models\Device;
-use App\Models\DeviceUser;
 use App\Models\File;
 use App\Models\PatientHeader;
+use App\Services\PatientService\PatientAccessAuthorizer;
 use App\Services\PatientService\TestAttachmentStorageService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class PatientController extends Controller
 {
     public function __construct(
-        private TestAttachmentStorageService $attachmentStorageService
+        private TestAttachmentStorageService $attachmentStorageService,
+        private PatientAccessAuthorizer $patientAccessAuthorizer
     ) {}
 
     public function index(Request $request): Response
@@ -37,97 +38,12 @@ class PatientController extends Controller
 
     /**
      * Check if a user has access to a patient test record.
-     * Rules:
-     * - Test Details can only be opened by authorized roles ('administrator', 'expert', 'inspector', 'employee').
-     * - Admin and Expert can open any test.
-     * - Inspector can open test details related to their current assigned location.
-     * - Employee can open only tests related to their assigned devices.
-     * - Otherwise, 403 is returned.
-     * - Write access (upload/delete file) is strictly restricted to employees for their assigned devices.
+     * Delegates to shared PatientAccessAuthorizer so PatientController and NotificationReviewController
+     * enforce identical role, location, and device authorization rules.
      */
     private function authorizePatientAccess(Request $request, PatientHeader $patient, bool $writeAccess = false): void
     {
-        $user = $request->user();
-        if (!$user) {
-            abort(401, 'Unauthenticated.');
-        }
-
-        $adminRef = $user->reference()->first();
-        $role = strtolower($adminRef && isset($adminRef->role) ? trim($adminRef->role) : '');
-
-        // Only authorized roles are allowed
-        $authorizedRoles = ['administrator', 'expert', 'inspector', 'employee'];
-        if (!in_array($role, $authorizedRoles, true)) {
-            abort(403, 'Unauthorized role. You do not have permission to access test records.');
-        }
-
-        // File upload/delete is strictly for employee role
-        if ($writeAccess && $role !== 'employee') {
-            abort(403, 'Unauthorized. Only users with the Employee role can upload or delete test attachments.');
-        }
-
-        // Admin and Expert can open any test
-        if ($role === 'administrator' || $role === 'expert') {
-            return;
-        }
-
-        if ($role === 'inspector') {
-            $assignedLocationId = $user->getAssignedLocationId();
-            if (!$assignedLocationId) {
-                abort(403, 'You are not currently assigned to an active location.');
-            }
-
-            $patientDeviceId = $patient->DeviceId ?? $patient->device_id;
-            $patientLocationId = $patient->device?->location_id
-                ?? ($patientDeviceId ? Device::where('id', $patientDeviceId)->value('location_id') : null)
-                ?? ($patient->DeviceCode ? Device::where('device_code', $patient->DeviceCode)->value('location_id') : null);
-
-            if (!$patientLocationId || (int)$patientLocationId !== (int)$assignedLocationId) {
-                abort(403, 'Unauthorized access to test record outside your assigned location.');
-            }
-
-            return;
-        }
-
-        if ($role === 'employee') {
-            $assignedDeviceUsers = DeviceUser::query()
-                ->where('user_id', $user->id)
-                ->where('is_active', true)
-                ->with('device')
-                ->get();
-
-            if ($assignedDeviceUsers->isEmpty()) {
-                abort(403, 'You are not currently assigned to any active device.');
-            }
-
-            $assignedDeviceIds = $assignedDeviceUsers->pluck('device_id')->map(fn($id) => (int)$id)->all();
-            $assignedDeviceCodes = $assignedDeviceUsers->pluck('device.device_code')->filter()->all();
-
-            $patientDeviceId = $patient->DeviceId ?? $patient->device_id;
-            if (!$patientDeviceId && ($patient->DeviceCode ?? $patient->device_code)) {
-                $patientDeviceId = Device::where('device_code', $patient->DeviceCode ?? $patient->device_code)->value('id');
-            }
-
-            $patientDeviceCode = $patient->DeviceCode ?? $patient->device_code;
-            if (!$patientDeviceCode && $patientDeviceId) {
-                $patientDeviceCode = Device::where('id', $patientDeviceId)->value('device_code');
-            }
-
-            $hasAccess = false;
-            if ($patientDeviceId && in_array((int)$patientDeviceId, $assignedDeviceIds, true)) {
-                $hasAccess = true;
-            } elseif ($patientDeviceCode && in_array($patientDeviceCode, $assignedDeviceCodes, true)) {
-                $hasAccess = true;
-            }
-
-            if (!$hasAccess) {
-                abort(403, 'Unauthorized access to test record. This test did not originate from your assigned devices.');
-            }
-
-            return;
-        }
-
-        abort(403, 'Unauthorized access to test record.');
+        $this->patientAccessAuthorizer->authorize($request->user(), $patient, $writeAccess);
     }
 
     public function show(Request $request, PatientHeader $patient): Response
@@ -197,6 +113,12 @@ class PatientController extends Controller
                 (string) $patient->Id,
                 "Employee uploaded test attachment: {$file->name}."
             );
+
+            try {
+                TestFileUploadedEvent::dispatch($patient, $user, $file);
+            } catch (\Throwable $notifyException) {
+                logger()->error("Failed to dispatch TestFileUploadedEvent for test #{$patient->Id}: " . $notifyException->getMessage());
+            }
 
             return response()->json([
                 'status' => true,
