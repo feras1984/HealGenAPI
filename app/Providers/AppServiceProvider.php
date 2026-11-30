@@ -129,6 +129,26 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton('LocationInspectorService', function ($app) {
             return new \App\Services\LocationInspectorService\LocationInspectorService();
         });
+
+        $this->app->singleton(\App\Services\PatientService\PatientAccessAuthorizer::class, function () {
+            return new \App\Services\PatientService\PatientAccessAuthorizer();
+        });
+
+        $this->app->singleton(\App\Services\NotificationService\RecipientResolver::class, function () {
+            return new \App\Services\NotificationService\RecipientResolver();
+        });
+
+        $this->app->singleton(\App\Services\NotificationService\NotificationDispatcher::class, function ($app) {
+            return new \App\Services\NotificationService\NotificationDispatcher(
+                $app->make(\App\Services\NotificationService\RecipientResolver::class)
+            );
+        });
+
+        $this->app->singleton(\App\Services\NotificationService\NotificationBackfillService::class, function ($app) {
+            return new \App\Services\NotificationService\NotificationBackfillService(
+                $app->make(\App\Services\NotificationService\NotificationDispatcher::class)
+            );
+        });
     }
 
     /**

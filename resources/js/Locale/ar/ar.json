@@ -630,5 +630,90 @@
             "finalResult": "4. النتيجة النهائية / HIS",
             "sentToHis": "مرسلة إلى HIS"
         }
+    },
+    "notifications": {
+        "title": "الإشعارات",
+        "bellTooltip": "الإشعارات",
+        "bellTooltipUnread": "الإشعارات ({{count}} غير مقروءة)",
+        "refresh": "تحديث",
+        "markAllRead": "تحديد الكل كمقروء",
+        "markAsRead": "تحديد كمقروء",
+        "markAsUnread": "تحديد كغير مقروء",
+        "dismiss": "إخفاء الإشعار",
+        "openReview": "فتح مراجعة الفحص",
+        "filterAll": "الكل ({{count}})",
+        "filterUnread": "غير المقروءة ({{count}})",
+        "loadMore": "تحميل المزيد",
+        "emptyAllTitle": "لا توجد إشعارات بعد",
+        "emptyAllDesc": "عند استلام فحوصات جديدة أو مراجعات أو قرارات، ستظهر هنا.",
+        "emptyUnreadTitle": "أنت مطّلع على كل شيء!",
+        "emptyUnreadDesc": "لا توجد إشعارات غير مقروءة حالياً.",
+        "errorTitle": "حدث خطأ ما",
+        "loadError": "تعذر تحميل الإشعارات.",
+        "retry": "إعادة المحاولة",
+        "priority": {
+            "urgent": "عاجل",
+            "high": "مرتفع",
+            "normal": "عادي",
+            "low": "منخفض"
+        },
+        "categories": {
+            "tests": "الفحوصات",
+            "reviews": "المراجعات",
+            "decisions": "القرارات",
+            "system": "النظام"
+        },
+        "time": {
+            "justNow": "الآن",
+            "minutesAgo": "منذ {{count}} د",
+            "hoursAgo": "منذ {{count}} س",
+            "yesterday": "أمس",
+            "daysAgo": "منذ {{count}} ي"
+        },
+        "events": {
+            "test_imported": {
+                "title": "فحص جديد جاهز للمراجعة",
+                "message": "الفحص رقم #{{testId}} من الجهاز {{deviceCode}} جاهز للمراجعة."
+            },
+            "test_blocked": {
+                "title": "تم حظر فحص من جهاز غير نشط",
+                "message": "تم حظر الفحص رقم #{{testId}} الوارد من الجهاز غير النشط {{deviceCode}} عند الاستيراد."
+            },
+            "test_inspector_forwarded": {
+                "title": "تمت إحالة الفحص لمراجعة الخبير",
+                "message": "أحال {{actor}} الفحص رقم #{{testId}} ({{deviceCode}}) وهو بانتظار اعتماد الخبير."
+            },
+            "test_inspector_retest": {
+                "title": "طلب إعادة فحص من المدقق",
+                "message": "طلب {{actor}} إعادة الفحص رقم #{{testId}} ({{deviceCode}}). افتح لعرض التفاصيل."
+            },
+            "test_expert_confirmed": {
+                "title": "تم اعتماد الفحص من الخبير",
+                "message": "اعتمد {{actor}} الفحص رقم #{{testId}} ({{deviceCode}}) وتمت جدولته للإرسال إلى HIS."
+            },
+            "test_expert_rejected": {
+                "title": "تم رفض الفحص من الخبير",
+                "message": "رفض {{actor}} الفحص رقم #{{testId}} ({{deviceCode}}). افتح لمراجعة تفاصيل القرار."
+            },
+            "test_file_uploaded": {
+                "title": "تم إرفاق مستند للفحص",
+                "message": "أرفق {{actor}} مستند تقرير للفحص رقم #{{testId}} ({{deviceCode}})."
+            },
+            "test_his_failed": {
+                "title": "فشل الإرسال إلى نظام HIS",
+                "message": "فشل إرسال الفحص رقم #{{testId}} ({{deviceCode}}) إلى نظام HIS بعد عدة محاولات."
+            }
+        },
+        "review": {
+            "pageTitle": "مراجعة الفحص من الإشعار",
+            "backToDashboard": "العودة إلى لوحة التحكم",
+            "testUnavailableTitle": "الفحص المرتبط غير متاح",
+            "testUnavailableDesc": "تعذر العثور على الفحص المشار إليه في هذا الإشعار أو ربما تمت إزالته.",
+            "alreadyDecidedTitle": "تم تسجيل القرار مسبقاً",
+            "alreadyDecidedDesc": "حالة الفحص الحالية هي \"{{status}}\". لا يتطلب الأمر اتخاذ إجراء إضافي؛ يمكنك الاطلاع على التفاصيل الكاملة وسجل التدقيق أدناه.",
+            "decisionCompletedChip": "تم اتخاذ القرار",
+            "noSubstances": "لا توجد نتائج مواد مسجلة لهذه العينة.",
+            "actionFailed": "تعذر تنفيذ القرار. يرجى المحاولة مرة أخرى."
+        }
     }
 }

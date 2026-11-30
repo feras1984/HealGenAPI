@@ -2,6 +2,8 @@
 
 namespace App\Services\SupervisorService;
 
+use App\Events\Test\TestConfirmedByExpertEvent;
+use App\Events\Test\TestRejectedByExpertEvent;
 use App\Models\PatientHeader;
 use App\Models\PatientTestAction;
 use App\Models\User;
@@ -396,7 +398,10 @@ class SupervisorService
 
         $trimmedNote = $note !== null && trim($note) !== '' ? trim($note) : null;
 
-        $result = DB::transaction(function () use ($patientHeader, $user, $trimmedNote) {
+        $createdAction = null;
+        $confirmedHeader = null;
+
+        $result = DB::transaction(function () use ($patientHeader, $user, $trimmedNote, &$createdAction, &$confirmedHeader) {
             $locked = PatientHeader::with('device')
                 ->where('Id', $patientHeader->Id)
                 ->lockForUpdate()
@@ -418,7 +423,7 @@ class SupervisorService
 
             $testLocationId = $locked->device?->location_id;
 
-            PatientTestAction::create([
+            $createdAction = PatientTestAction::create([
                 'patient_header_id' => $locked->Id,
                 'location_id' => $testLocationId,
                 'user_id' => $user->id,
@@ -448,6 +453,8 @@ class SupervisorService
                 'actions.user.reference',
             ]);
 
+            $confirmedHeader = $locked;
+
             return [
                 'test' => PatientHeaderService::mapPatientModel($locked),
                 'kpis' => $this->getDashboardKPIs(),
@@ -459,6 +466,14 @@ class SupervisorService
             SendPatientToHISJob::dispatch($patientHeader->Id);
         } catch (\Throwable $e) {
             logger()->error("Failed to dispatch SendPatientToHISJob for test #{$patientHeader->Id}: " . $e->getMessage());
+        }
+
+        if ($confirmedHeader && $createdAction) {
+            try {
+                TestConfirmedByExpertEvent::dispatch($confirmedHeader, $user, $createdAction);
+            } catch (\Throwable $e) {
+                logger()->error("Failed to dispatch TestConfirmedByExpertEvent for test #{$patientHeader->Id}: " . $e->getMessage());
+            }
         }
 
         return $result;
@@ -530,7 +545,7 @@ class SupervisorService
 
                     $testLocationId = $locked->device?->location_id;
 
-                    PatientTestAction::create([
+                    $actionRecord = PatientTestAction::create([
                         'patient_header_id' => $locked->Id,
                         'location_id' => $testLocationId,
                         'user_id' => $user->id,
@@ -550,7 +565,7 @@ class SupervisorService
                         "{$pathLabel} on test #{$locked->Id} & dispatched to HIS. Status changed from {$previousStatus} to {$newStatus}."
                     );
 
-                    return ['confirmed' => true];
+                    return ['confirmed' => true, 'header' => $locked, 'action' => $actionRecord];
                 });
 
                 if ($outcome['confirmed']) {
@@ -560,6 +575,14 @@ class SupervisorService
                         SendPatientToHISJob::dispatch($id);
                     } catch (\Throwable $e) {
                         logger()->error("Failed to dispatch SendPatientToHISJob for bulk-confirmed test #{$id}: " . $e->getMessage());
+                    }
+
+                    if (!empty($outcome['header']) && !empty($outcome['action'])) {
+                        try {
+                            TestConfirmedByExpertEvent::dispatch($outcome['header'], $user, $outcome['action']);
+                        } catch (\Throwable $e) {
+                            logger()->error("Failed to dispatch TestConfirmedByExpertEvent for bulk-confirmed test #{$id}: " . $e->getMessage());
+                        }
                     }
                 } else {
                     $skipped[] = [
@@ -600,7 +623,10 @@ class SupervisorService
             throw new InvalidArgumentException("A rejection reason of at least 3 characters is required.");
         }
 
-        return DB::transaction(function () use ($patientHeader, $user, $trimmedReason) {
+        $createdAction = null;
+        $rejectedHeader = null;
+
+        $result = DB::transaction(function () use ($patientHeader, $user, $trimmedReason, &$createdAction, &$rejectedHeader) {
             $locked = PatientHeader::with('device')
                 ->where('Id', $patientHeader->Id)
                 ->lockForUpdate()
@@ -622,7 +648,7 @@ class SupervisorService
 
             $testLocationId = $locked->device?->location_id;
 
-            PatientTestAction::create([
+            $createdAction = PatientTestAction::create([
                 'patient_header_id' => $locked->Id,
                 'location_id' => $testLocationId,
                 'user_id' => $user->id,
@@ -652,11 +678,23 @@ class SupervisorService
                 'actions.user.reference',
             ]);
 
+            $rejectedHeader = $locked;
+
             return [
                 'test' => PatientHeaderService::mapPatientModel($locked),
                 'kpis' => $this->getDashboardKPIs(),
             ];
         });
+
+        if ($rejectedHeader && $createdAction) {
+            try {
+                TestRejectedByExpertEvent::dispatch($rejectedHeader, $user, $createdAction);
+            } catch (\Throwable $e) {
+                logger()->error("Failed to dispatch TestRejectedByExpertEvent for test #{$patientHeader->Id}: " . $e->getMessage());
+            }
+        }
+
+        return $result;
     }
 
     /**

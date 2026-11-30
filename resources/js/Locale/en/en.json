@@ -630,5 +630,90 @@
             "finalResult": "4. Final Result / HIS",
             "sentToHis": "sent to HIS"
         }
+    },
+    "notifications": {
+        "title": "Notifications",
+        "bellTooltip": "Notifications",
+        "bellTooltipUnread": "Notifications ({{count}} unread)",
+        "refresh": "Refresh",
+        "markAllRead": "Mark all as read",
+        "markAsRead": "Mark as read",
+        "markAsUnread": "Mark as unread",
+        "dismiss": "Dismiss notification",
+        "openReview": "Open test review",
+        "filterAll": "All ({{count}})",
+        "filterUnread": "Unread ({{count}})",
+        "loadMore": "Load more",
+        "emptyAllTitle": "No notifications yet",
+        "emptyAllDesc": "When test imports, reviews, or decisions occur, they will appear here.",
+        "emptyUnreadTitle": "You are all caught up!",
+        "emptyUnreadDesc": "There are no unread notifications right now.",
+        "errorTitle": "Something went wrong",
+        "loadError": "Unable to load notifications.",
+        "retry": "Retry",
+        "priority": {
+            "urgent": "Urgent",
+            "high": "High",
+            "normal": "Normal",
+            "low": "Low"
+        },
+        "categories": {
+            "tests": "Tests",
+            "reviews": "Reviews",
+            "decisions": "Decisions",
+            "system": "System"
+        },
+        "time": {
+            "justNow": "Just now",
+            "minutesAgo": "{{count}}m ago",
+            "hoursAgo": "{{count}}h ago",
+            "yesterday": "Yesterday",
+            "daysAgo": "{{count}}d ago"
+        },
+        "events": {
+            "test_imported": {
+                "title": "New Test Ready for Review",
+                "message": "Test #{{testId}} from device {{deviceCode}} is ready for review."
+            },
+            "test_blocked": {
+                "title": "Test Blocked from Inactive Device",
+                "message": "Test #{{testId}} from inactive device {{deviceCode}} was blocked on import."
+            },
+            "test_inspector_forwarded": {
+                "title": "Test Forwarded for Expert Review",
+                "message": "Test #{{testId}} ({{deviceCode}}) was forwarded by {{actor}} and is awaiting expert confirmation."
+            },
+            "test_inspector_retest": {
+                "title": "Retest Requested by Inspector",
+                "message": "Test #{{testId}} ({{deviceCode}}) was flagged for retest by {{actor}}. Open to view details."
+            },
+            "test_expert_confirmed": {
+                "title": "Test Confirmed by Expert",
+                "message": "Test #{{testId}} ({{deviceCode}}) was confirmed by {{actor}} and queued for HIS dispatch."
+            },
+            "test_expert_rejected": {
+                "title": "Test Rejected by Expert",
+                "message": "Test #{{testId}} ({{deviceCode}}) was rejected by {{actor}}. Open to review decision details."
+            },
+            "test_file_uploaded": {
+                "title": "Test Document Attached",
+                "message": "{{actor}} attached a report document to Test #{{testId}} ({{deviceCode}})."
+            },
+            "test_his_failed": {
+                "title": "HIS Dispatch Failed",
+                "message": "Test #{{testId}} ({{deviceCode}}) failed to dispatch to HIS after retry attempts."
+            }
+        },
+        "review": {
+            "pageTitle": "Notification Test Review",
+            "backToDashboard": "Back to Dashboard",
+            "testUnavailableTitle": "Associated Test Unavailable",
+            "testUnavailableDesc": "The test referenced by this notification could not be found or may have been removed.",
+            "alreadyDecidedTitle": "Workflow Decision Already Recorded",
+            "alreadyDecidedDesc": "This test is currently in status \"{{status}}\". No further review decision is required; full details and audit history are shown below.",
+            "decisionCompletedChip": "Decision Completed",
+            "noSubstances": "No substance test rows recorded for this sample.",
+            "actionFailed": "Failed to process decision. Please try again."
+        }
     }
 }
