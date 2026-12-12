@@ -105,6 +105,7 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import DevicesIcon from '@mui/icons-material/Devices';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import ScienceIcon from '@mui/icons-material/Science';
+import BarChartIcon from '@mui/icons-material/BarChart';
 import PeopleIcon from '@mui/icons-material/People';
 import {Collections, Info, LocalGroceryStore, LocalOffer, SpeakerGroup} from "@mui/icons-material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
@@ -121,6 +122,8 @@ const Icon: React.FC<IconProps> = ({name, color = '', size = 36, sizeSmall = 24}
         case 'tests':
         case 'test':
             return <ScienceIcon />;
+        case 'analytics':
+            return <BarChartIcon />;
         case 'users':
         case 'user':
             return <PeopleIcon />;

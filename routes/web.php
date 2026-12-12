@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardRouterController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceTypeController;
 use App\Http\Controllers\DeviceUserController;
+use App\Http\Controllers\DrugStatisticsController;
 use App\Http\Controllers\InspectorController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LocationController;
@@ -45,6 +46,7 @@ Route::middleware(['admin.auth'])->group(function () {
     Route::get('/supervisor/data', [SupervisorController::class, 'data'])->name('admin.supervisor.data');
     Route::get('/inspector/data', [InspectorController::class, 'data'])->name('admin.inspector.data');
     Route::get('/monitor/data', [MonitorController::class, 'data'])->name('admin.monitor.data');
+    Route::get('/drug-statistics/data', [DrugStatisticsController::class, 'data'])->name('admin.drug-statistics.data');
 
     // Workflow Actions (Expert & Inspector)
     Route::post('/supervisor/tests/bulk-confirm', [SupervisorController::class, 'bulkConfirm'])->name('admin.supervisor.bulk-confirm');
@@ -206,6 +208,11 @@ Route::middleware(['admin.auth'])->group(function () {
         $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
         return redirect("/{$locale}/monitor");
     });
+    Route::get('/drug-statistics', function (\Illuminate\Http\Request $request) {
+        $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
+        $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
+        return redirect("/{$locale}/drug-statistics");
+    });
     Route::get('/audit-logs', function (\Illuminate\Http\Request $request) {
         $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
         $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
@@ -252,6 +259,7 @@ Route::prefix('{locale}')
         Route::get('/', [DashboardRouterController::class, 'index'])->name('admin.home');
         Route::get('/notifications/{notification}', [NotificationReviewController::class, 'show'])->name('admin.notifications.review');
         Route::get('/monitor', [MonitorController::class, 'index'])->name('admin.monitor');
+        Route::get('/drug-statistics', [DrugStatisticsController::class, 'index'])->name('admin.drug-statistics');
         Route::get('/tests', [PatientController::class, 'index'])->name('patient.test');
         Route::get('/tests/{patient}', [PatientController::class, 'show'])->name('patient.show');
         Route::get('/inspector/dashboard', [InspectorController::class, 'index'])->name('admin.inspector.dashboard');

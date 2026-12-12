@@ -130,6 +130,10 @@ class AppServiceProvider extends ServiceProvider
             return new \App\Services\LocationInspectorService\LocationInspectorService();
         });
 
+        $this->app->singleton(\App\Services\DrugStatisticsService\DrugStatisticsService::class, function () {
+            return new \App\Services\DrugStatisticsService\DrugStatisticsService();
+        });
+
         $this->app->singleton(\App\Services\PatientService\PatientAccessAuthorizer::class, function () {
             return new \App\Services\PatientService\PatientAccessAuthorizer();
         });
