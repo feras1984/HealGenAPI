@@ -32,6 +32,14 @@ const SidebarList: CustomTab [] = [
     },
 
     {
+        name: 'Drug Statistics',
+        icon: 'analytics',
+        link: '/drug-statistics',
+        roles: ['administrator', 'expert'],
+        children: [],
+    },
+
+    {
         name: 'Inspector Queue',
         icon: 'assignment',
         link: '/inspector/dashboard',
