@@ -20,12 +20,6 @@ import {
     IconButton,
     Paper,
     Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -52,6 +46,7 @@ import DocumentViewerModal from '@/Components/DocumentViewer/DocumentViewerModal
 import { DocumentItem } from '@/Components/DocumentViewer/Interfaces/DocumentViewerTypes';
 import TestWorkflowTimeline from '@/Components/Timeline/TestWorkflowTimeline';
 import TestHistoryTimeline from '@/Components/Timeline/TestHistoryTimeline';
+import TestSubstancesTable from '@/Components/Tests/TestSubstancesTable';
 import DelayFlagChip from '@/Components/Timeline/DelayFlagChip';
 import ExpertConfirmDialog from '@/Components/Review/ExpertConfirmDialog';
 import ExpertRejectDialog from '@/Components/Review/ExpertRejectDialog';
@@ -960,70 +955,16 @@ const NotificationReview: React.FC<NotificationReviewProps> = ({
                                             />
                                         </Box>
 
-                                        <TableContainer
-                                            component={Paper}
-                                            variant="outlined"
-                                            sx={{
-                                                borderRadius: 1.5,
-                                                borderColor: dark
-                                                    ? 'rgba(255,255,255,0.08)'
-                                                    : 'rgba(0,0,0,0.06)',
-                                            }}
-                                        >
-                                            <Table size="small">
-                                                <TableHead
-                                                    sx={{
-                                                        backgroundColor: dark
-                                                            ? 'rgba(15, 23, 42, 0.8)'
-                                                            : '#f8fafc',
-                                                    }}
-                                                >
-                                                    <TableRow>
-                                                        <TableCell align={isRtl ? 'right' : 'left'} sx={{ fontWeight: 700 }}>
-                                                            {t('tests.parameter') || 'Substance'}
-                                                        </TableCell>
-                                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ fontWeight: 700 }}>
-                                                            {t('tests.result') || 'Software Result'}
-                                                        </TableCell>
-                                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ fontWeight: 700 }}>
-                                                            {t('tests.interpretation') || 'Visual Result'}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                </TableHead>
-                                                <TableBody>
-                                                    {patient.tests && patient.tests.length > 0 ? (
-                                                        patient.tests.map((row) => (
-                                                            <TableRow
-                                                                key={row.id}
-                                                                sx={{ '&:last-child td, &:last-child th': { border: 0 } }}
-                                                            >
-                                                                <TableCell
-                                                                    component="th"
-                                                                    scope="row"
-                                                                    align={isRtl ? 'right' : 'left'}
-                                                                    sx={{ fontWeight: 600 }}
-                                                                >
-                                                                    {row.substance}
-                                                                </TableCell>
-                                                                <TableCell align={isRtl ? 'left' : 'right'}>
-                                                                    {row.softwareResult || '-'}
-                                                                </TableCell>
-                                                                <TableCell align={isRtl ? 'left' : 'right'}>
-                                                                    {row.visualResult || '-'}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        ))
-                                                    ) : (
-                                                        <TableRow>
-                                                            <TableCell colSpan={3} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                                                {t('notifications.review.noSubstances') ||
-                                                                    'No substance test rows recorded for this sample.'}
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    )}
-                                                </TableBody>
-                                            </Table>
-                                        </TableContainer>
+                                        <TestSubstancesTable
+                                            tests={patient.tests}
+                                            dark={dark}
+                                            isRtl={isRtl}
+                                            size="small"
+                                            emptyMessage={
+                                                t('notifications.review.noSubstances') ||
+                                                'No substance test rows recorded for this sample.'
+                                            }
+                                        />
                                     </Paper>
 
                                     {/* Column 2: Attachment, Previous Decisions & Chronological Audit Trail */}

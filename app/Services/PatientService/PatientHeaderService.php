@@ -314,9 +314,18 @@ class PatientHeaderService
             : $patientHeader->device()->first();
         $deviceModel = $device ? DeviceService::mapDeviceModel($device) : null;
 
-        $tests = $patientHeader->relationLoaded('tests')
-            ? $patientHeader->tests
-            : $patientHeader->tests()->get();
+        if ($patientHeader->relationLoaded('tests')) {
+            $tests = $patientHeader->tests;
+            if (
+                $tests->isNotEmpty()
+                && !$tests->first()->relationLoaded('drug')
+                && $tests->contains(static fn ($t): bool => $t->DrugId !== null)
+            ) {
+                $tests->loadMissing('drug');
+            }
+        } else {
+            $tests = $patientHeader->tests()->with('drug')->get();
+        }
         $testsModel = [];
         foreach ($tests as $test) {
             $testsModel[] = PatientTestService::mapTestModel($test);
@@ -396,7 +405,7 @@ class PatientHeaderService
         $query = PatientHeader::query()->with([
             'device.location',
             'device.deviceType',
-            'tests',
+            'tests.drug',
             'file',
             'latestInspectorAction.user.reference',
             'latestSupervisorAction.user.reference',

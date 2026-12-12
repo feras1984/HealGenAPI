@@ -41,7 +41,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: `HEALGEN DIAGNOSTICS - CLINICAL TEST REPORT #${patient.id}`,
                 style: { bold: true, fontSize: 14, hAlign: 'Center' }
             }
@@ -53,7 +53,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: `Report Date: ${dateStr} | Status: ${patient.status || 'Imported'} | Test ID: #${patient.id}`,
                 style: { italic: true, fontSize: 10, hAlign: 'Center' }
             }
@@ -68,7 +68,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: '1. PATIENT & SAMPLE SPECIMEN INFORMATION',
                 style: { bold: true, backColor: '#e2e8f0', fontSize: 11 }
             }
@@ -96,7 +96,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             index: currentRowIndex++,
             cells: [
                 { index: 1, value: label, style: { bold: true, backColor: '#f8fafc' } },
-                { index: 2, colSpan: 3, value: val }
+                { index: 2, colSpan: 5, value: val }
             ]
         });
     });
@@ -109,7 +109,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: '2. DEVICE & FACILITY DETAILS',
                 style: { bold: true, backColor: '#e2e8f0', fontSize: 11 }
             }
@@ -128,7 +128,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             index: currentRowIndex++,
             cells: [
                 { index: 1, value: label, style: { bold: true, backColor: '#f8fafc' } },
-                { index: 2, colSpan: 3, value: val }
+                { index: 2, colSpan: 5, value: val }
             ]
         });
     });
@@ -142,7 +142,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             cells: [
                 {
                     index: 1,
-                    colSpan: 4,
+                    colSpan: 6,
                     value: '3. INSPECTION ATTRIBUTION (INSPECTOR / ADMIN)',
                     style: { bold: true, backColor: '#e2e8f0', fontSize: 11 }
                 }
@@ -162,7 +162,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
                 index: currentRowIndex++,
                 cells: [
                     { index: 1, value: label, style: { bold: true, backColor: '#f8fafc' } },
-                    { index: 2, colSpan: 3, value: val }
+                    { index: 2, colSpan: 5, value: val }
                 ]
             });
         });
@@ -176,7 +176,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             cells: [
                 {
                     index: 1,
-                    colSpan: 4,
+                    colSpan: 6,
                     value: '4. CONFIRMATION ATTRIBUTION (EXPERT / ADMIN)',
                     style: { bold: true, backColor: '#e2e8f0', fontSize: 11 }
                 }
@@ -197,7 +197,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
                 index: currentRowIndex++,
                 cells: [
                     { index: 1, value: label, style: { bold: true, backColor: '#f8fafc' } },
-                    { index: 2, colSpan: 3, value: val }
+                    { index: 2, colSpan: 5, value: val }
                 ]
             });
         });
@@ -211,7 +211,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             cells: [
                 {
                     index: 1,
-                    colSpan: 4,
+                    colSpan: 6,
                     value: '4. ATTACHED MEDICAL DOCUMENT',
                     style: { bold: true, backColor: '#e2e8f0', fontSize: 11 }
                 }
@@ -222,9 +222,9 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
             index: currentRowIndex++,
             cells: [
                 { index: 1, value: 'File Name', style: { bold: true, backColor: '#f8fafc' } },
-                { index: 2, value: patient.attachment.name },
-                { index: 3, value: 'Uploaded Date', style: { bold: true, backColor: '#f8fafc' } },
-                { index: 4, value: patient.attachment.createdAt }
+                { index: 2, colSpan: 2, value: patient.attachment.name },
+                { index: 4, value: 'Uploaded Date', style: { bold: true, backColor: '#f8fafc' } },
+                { index: 5, colSpan: 2, value: patient.attachment.createdAt }
             ]
         });
     }
@@ -237,7 +237,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: 'TOXICOLOGICAL SUBSTANCES & LABORATORY RESULTS',
                 style: { bold: true, backColor: '#cbd5e1', fontSize: 11 }
             }
@@ -249,21 +249,29 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         index: currentRowIndex++,
         cells: [
             { index: 1, value: '#', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
-            { index: 2, value: 'Substance Name', style: { bold: true, backColor: '#f1f5f9' } },
-            { index: 3, value: 'Software Result', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
-            { index: 4, value: 'Visual Result', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
+            { index: 2, value: 'Drug Code', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
+            { index: 3, value: 'Drug Name', style: { bold: true, backColor: '#f1f5f9' } },
+            { index: 4, value: 'Cut-Off (ng/mL)', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
+            { index: 5, value: 'Software Result', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
+            { index: 6, value: 'Visual Result', style: { bold: true, backColor: '#f1f5f9', hAlign: 'Center' } },
         ]
     });
 
     if (patient.tests && patient.tests.length > 0) {
         patient.tests.forEach((substance, idx) => {
+            const cutOffValue = substance.cutOff !== null && substance.cutOff !== undefined
+                ? substance.cutOff
+                : '-';
+
             rows.push({
                 index: currentRowIndex++,
                 cells: [
                     { index: 1, value: idx + 1, style: { hAlign: 'Center' } },
-                    { index: 2, value: substance.substance || '-' },
-                    { index: 3, value: substance.softwareResult || '-', style: { hAlign: 'Center' } },
-                    { index: 4, value: substance.visualResult || '-', style: { hAlign: 'Center' } },
+                    { index: 2, value: substance.drugCode || substance.substance || '-', style: { hAlign: 'Center' } },
+                    { index: 3, value: substance.drugName || '-' },
+                    { index: 4, value: cutOffValue, style: { hAlign: 'Center' } },
+                    { index: 5, value: substance.softwareResult || '-', style: { hAlign: 'Center' } },
+                    { index: 6, value: substance.visualResult || '-', style: { hAlign: 'Center' } },
                 ]
             });
         });
@@ -271,7 +279,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         rows.push({
             index: currentRowIndex++,
             cells: [
-                { index: 1, colSpan: 4, value: 'No substance test rows recorded for this sample.', style: { italic: true, hAlign: 'Center' } }
+                { index: 1, colSpan: 6, value: 'No substance test rows recorded for this sample.', style: { italic: true, hAlign: 'Center' } }
             ]
         });
     }
@@ -284,7 +292,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         cells: [
             {
                 index: 1,
-                colSpan: 4,
+                colSpan: 6,
                 value: 'CONFIDENTIAL MEDICAL REPORT - This document contains private diagnostic data intended solely for authorized personnel.',
                 style: { italic: true, fontSize: 9, hAlign: 'Center' }
             }
@@ -444,19 +452,21 @@ export const exportTestDetailsToPdf = (patient: PatientHeader): void => {
 
         // 6. Medical Substances & Results Table
         const substancesGrid = new PdfGrid();
-        substancesGrid.columns.add(4);
+        substancesGrid.columns.add(6);
 
         const sTitleRow = substancesGrid.headers.add(1)[0];
         sTitleRow.cells.getCell(0).value = 'TOXICOLOGICAL SUBSTANCES & LABORATORY RESULTS';
-        sTitleRow.cells.getCell(0).columnSpan = 4;
+        sTitleRow.cells.getCell(0).columnSpan = 6;
         sTitleRow.cells.getCell(0).style.font = boldHeaderFont;
 
         const sHeaderRow = substancesGrid.headers.add(1)[0];
         sHeaderRow.cells.getCell(0).value = '#';
-        sHeaderRow.cells.getCell(1).value = 'Substance Name';
-        sHeaderRow.cells.getCell(2).value = 'Software Result';
-        sHeaderRow.cells.getCell(3).value = 'Visual Result';
-        for (let i = 0; i < 4; i++) {
+        sHeaderRow.cells.getCell(1).value = 'Drug Code';
+        sHeaderRow.cells.getCell(2).value = 'Drug Name';
+        sHeaderRow.cells.getCell(3).value = 'Cut-Off';
+        sHeaderRow.cells.getCell(4).value = 'Software Result';
+        sHeaderRow.cells.getCell(5).value = 'Visual Result';
+        for (let i = 0; i < 6; i++) {
             sHeaderRow.cells.getCell(i).style.font = boldHeaderFont;
         }
 
@@ -464,14 +474,18 @@ export const exportTestDetailsToPdf = (patient: PatientHeader): void => {
             patient.tests.forEach((test, idx) => {
                 const sRow = substancesGrid.rows.addRow();
                 sRow.cells.getCell(0).value = String(idx + 1);
-                sRow.cells.getCell(1).value = test.substance || '-';
-                sRow.cells.getCell(2).value = test.softwareResult || '-';
-                sRow.cells.getCell(3).value = test.visualResult || '-';
+                sRow.cells.getCell(1).value = test.drugCode || test.substance || '-';
+                sRow.cells.getCell(2).value = test.drugName || '-';
+                sRow.cells.getCell(3).value = test.cutOff !== null && test.cutOff !== undefined
+                    ? `${test.cutOff} ng/mL`
+                    : '-';
+                sRow.cells.getCell(4).value = test.softwareResult || '-';
+                sRow.cells.getCell(5).value = test.visualResult || '-';
             });
         } else {
             const emptyRow = substancesGrid.rows.addRow();
             emptyRow.cells.getCell(0).value = 'No substance test rows recorded for this sample.';
-            emptyRow.cells.getCell(0).columnSpan = 4;
+            emptyRow.cells.getCell(0).columnSpan = 6;
         }
 
         const subRes = substancesGrid.draw(page, 0, currentY);

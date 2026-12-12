@@ -150,9 +150,18 @@ class DirectExpertWorkflowTest extends TestCase
             $table->dateTime('UpdatedAt')->nullable();
         });
 
+        Schema::create('drugs', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 150);
+            $table->string('code', 50)->unique();
+            $table->unsignedInteger('cut_off');
+            $table->timestamps();
+        });
+
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->id('Id');
             $table->unsignedBigInteger('PatientHeaderId');
+            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance')->nullable();
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();

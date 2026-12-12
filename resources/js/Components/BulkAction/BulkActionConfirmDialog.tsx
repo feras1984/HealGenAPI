@@ -224,7 +224,7 @@ const BulkActionConfirmDialog: React.FC<BulkActionConfirmDialogProps> = ({
                                     {summary.hasFindings && summary.flaggedSubstances.length > 0 && (
                                         <Typography variant="caption" color="error" sx={{ display: 'block', fontWeight: 500 }}>
                                             {summary.flaggedSubstances
-                                                .map(s => `${s.substance}: ${s.softwareResult !== '-' ? s.softwareResult : s.visualResult}`)
+                                                .map(s => `${s.drugName ? `${s.substance} (${s.drugName})` : s.substance}: ${s.softwareResult !== '-' ? s.softwareResult : s.visualResult}`)
                                                 .join(', ')}
                                         </Typography>
                                     )}

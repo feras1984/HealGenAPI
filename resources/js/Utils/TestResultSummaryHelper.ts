@@ -2,6 +2,8 @@ import type PatientTest from "@/models/patient/PatientTest";
 
 export interface FlaggedSubstance {
     substance: string;
+    drugName?: string | null;
+    cutOff?: number | null;
     softwareResult: string;
     visualResult: string;
     kind: 'positive' | 'abnormal';
@@ -123,6 +125,8 @@ export function summarizeTestResults(tests?: PatientTest[] | null): TestResultSu
             positiveCount++;
             flaggedSubstances.push({
                 substance: row.substance || '-',
+                drugName: row.drugName ?? null,
+                cutOff: row.cutOff ?? null,
                 softwareResult: row.softwareResult || '-',
                 visualResult: row.visualResult || '-',
                 kind: 'positive',
@@ -131,6 +135,8 @@ export function summarizeTestResults(tests?: PatientTest[] | null): TestResultSu
             abnormalCount++;
             flaggedSubstances.push({
                 substance: row.substance || '-',
+                drugName: row.drugName ?? null,
+                cutOff: row.cutOff ?? null,
                 softwareResult: row.softwareResult || '-',
                 visualResult: row.visualResult || '-',
                 kind: 'abnormal',

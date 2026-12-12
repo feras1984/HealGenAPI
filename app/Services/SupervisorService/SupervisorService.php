@@ -227,7 +227,7 @@ class SupervisorService
         $query = PatientHeader::with([
             'device.location',
             'device.deviceType',
-            'tests',
+            'tests.drug',
             'latestInspectorAction.user.reference',
             'latestSupervisorAction.user.reference',
             'actions.user.reference',
@@ -372,7 +372,7 @@ class SupervisorService
             $locked->load([
                 'device.location',
                 'device.deviceType',
-                'tests',
+                'tests.drug',
                 'file',
                 'latestInspectorAction.user.reference',
                 'latestSupervisorAction.user.reference',
@@ -446,7 +446,7 @@ class SupervisorService
             $locked->load([
                 'device.location',
                 'device.deviceType',
-                'tests',
+                'tests.drug',
                 'file',
                 'latestInspectorAction.user.reference',
                 'latestSupervisorAction.user.reference',
@@ -671,7 +671,7 @@ class SupervisorService
             $locked->load([
                 'device.location',
                 'device.deviceType',
-                'tests',
+                'tests.drug',
                 'file',
                 'latestInspectorAction.user.reference',
                 'latestSupervisorAction.user.reference',

@@ -8,12 +8,6 @@ import {
     Grid,
     Button,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     Chip,
     Stack,
     Tooltip
@@ -29,6 +23,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import DocumentViewerModal from '@/Components/DocumentViewer/DocumentViewerModal';
 import DelayFlagChip from '@/Components/Timeline/DelayFlagChip';
+import TestSubstancesTable from '@/Components/Tests/TestSubstancesTable';
 import { useInspectorContext } from "@/Services/InspectorService/State/InspectorContext";
 import { useAppSelector } from "@/Redux/Store/hook";
 import { exportTestDetailsToExcel, exportTestDetailsToPdf } from "@/Utils/TestDetailsExportHelper";
@@ -422,50 +417,15 @@ const TestDetailDrawer: React.FC = () => {
                                     />
                                 </Box>
 
-                                <TableContainer
-                                    component={Paper}
-                                    variant="outlined"
-                                    sx={{
-                                        borderRadius: 1.5,
-                                        borderColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-                                        maxHeight: 520,
-                                        overflowY: 'auto',
-                                        direction: isRtl ? 'rtl' : 'ltr',
-                                    }}
-                                >
-                                    <Table size="small" stickyHeader>
-                                        <TableHead sx={{ backgroundColor: dark ? 'rgba(15, 23, 42, 0.8)' : '#f8fafc' }}>
-                                            <TableRow>
-                                                <TableCell align={isRtl ? 'right' : 'left'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.parameter') || 'Substance'}</TableCell>
-                                                <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.result') || 'Software'}</TableCell>
-                                                <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.interpretation') || 'Visual'}</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {activeTest.tests && activeTest.tests.length > 0 ? (
-                                                activeTest.tests.map((substanceRow) => (
-                                                    <TableRow key={substanceRow.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
-                                                        <TableCell component="th" scope="row" align={isRtl ? 'right' : 'left'} sx={{ color: dark ? '#cbd5e1' : '#334155', fontWeight: 500 }}>
-                                                            {substanceRow.substance}
-                                                        </TableCell>
-                                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#1e293b' }}>
-                                                            {substanceRow.softwareResult || '-'}
-                                                        </TableCell>
-                                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#1e293b' }}>
-                                                            {substanceRow.visualResult || '-'}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={3} align="center" sx={{ color: 'text.secondary', py: 4 }}>
-                                                        No substance test rows found.
-                                                    </TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
+                                <TestSubstancesTable
+                                    tests={activeTest.tests}
+                                    dark={dark}
+                                    isRtl={isRtl}
+                                    size="small"
+                                    stickyHeader
+                                    maxHeight={520}
+                                    emptyMessage="No substance test rows found."
+                                />
                             </Paper>
                         </Grid>
                     </Grid>
