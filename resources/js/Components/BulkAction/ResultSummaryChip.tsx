@@ -70,7 +70,7 @@ const ResultSummaryChip: React.FC<ResultSummaryChipProps> = ({
             </Typography>
             {summary.flaggedSubstances.map((item, idx) => (
                 <Typography key={`${item.substance}-${idx}`} variant="caption" sx={{ display: 'block' }}>
-                    • {item.substance}: {item.softwareResult}
+                    • {item.drugName ? `${item.substance} (${item.drugName})` : item.substance}: {item.softwareResult}
                     {item.visualResult && item.visualResult !== '-' && item.visualResult !== item.softwareResult
                         ? ` / ${item.visualResult}`
                         : ''}

@@ -7,6 +7,7 @@ import DocumentViewerModal from '@/Components/DocumentViewer/DocumentViewerModal
 import { DocumentItem } from '@/Components/DocumentViewer/Interfaces/DocumentViewerTypes';
 import TestWorkflowTimeline from '@/Components/Timeline/TestWorkflowTimeline';
 import TestHistoryTimeline from '@/Components/Timeline/TestHistoryTimeline';
+import TestSubstancesTable from '@/Components/Tests/TestSubstancesTable';
 import useSnackbarHook from "@/Hooks/SnackbarHook";
 import CustomSnackbar from "@/Components/Snackbar/CustomSnackbar";
 import {
@@ -18,12 +19,6 @@ import {
     Divider,
     Paper,
     Chip,
-    TableContainer,
-    Table,
-    TableHead,
-    TableRow,
-    TableCell,
-    TableBody,
     Button,
     IconButton,
     CircularProgress,
@@ -842,49 +837,12 @@ const PatientDetails: React.FC<{ patient: PatientHeader }> = ({ patient }) => {
                         <Typography variant="subtitle1" color="text.primary" className="font-semibold mb-3" sx={{ textAlign: isRtl ? 'right' : 'left' }}>
                             {t('tests.testParameters') || 'Medical Test Substances & Results (Read-Only)'}
                         </Typography>
-                        <TableContainer
-                            component={Paper}
-                            variant="outlined"
-                            sx={{
-                                borderRadius: 2,
-                                backgroundColor: dark ? 'rgba(15, 23, 42, 0.4)' : '#ffffff',
-                                borderColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
-                                direction: isRtl ? 'rtl' : 'ltr',
-                            }}
-                        >
-                            <Table size="medium">
-                                <TableHead sx={{ backgroundColor: dark ? 'rgba(15, 23, 42, 0.8)' : '#f8fafc' }}>
-                                    <TableRow>
-                                        <TableCell align={isRtl ? 'right' : 'left'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.parameter') || 'Substance'}</TableCell>
-                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.result') || 'Software Result'}</TableCell>
-                                        <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#334155', fontWeight: 600 }}>{t('tests.interpretation') || 'Visual Result'}</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {patient.tests && patient.tests.length > 0 ? (
-                                        patient.tests.map((substanceRow) => (
-                                            <TableRow key={substanceRow.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
-                                                <TableCell component="th" scope="row" align={isRtl ? 'right' : 'left'} sx={{ color: dark ? '#cbd5e1' : '#334155', fontWeight: 600 }}>
-                                                    {substanceRow.substance}
-                                                </TableCell>
-                                                <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#1e293b' }}>
-                                                    {substanceRow.softwareResult || '-'}
-                                                </TableCell>
-                                                <TableCell align={isRtl ? 'left' : 'right'} sx={{ color: dark ? '#f1f5f9' : '#1e293b' }}>
-                                                    {substanceRow.visualResult || '-'}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={3} align="center" sx={{ color: 'text.secondary', py: 3 }}>
-                                                No substance test rows recorded for this sample.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                        <TestSubstancesTable
+                            tests={patient.tests}
+                            dark={dark}
+                            isRtl={isRtl}
+                            size="medium"
+                        />
                     </CardContent>
                 </Card>
 

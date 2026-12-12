@@ -126,7 +126,7 @@ class InspectorService
         $query = PatientHeader::with([
             'device.location',
             'device.deviceType',
-            'tests',
+            'tests.drug',
             'file',
             'latestInspectorAction.user.reference',
             'latestSupervisorAction.user.reference',

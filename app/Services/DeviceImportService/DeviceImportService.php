@@ -54,6 +54,7 @@ class DeviceImportService
         }
 
         $storedPdfPath = null;
+        $unmatchedDrugCount = 0;
 
         try {
             // Fast duplicate check before any DB write or disk I/O.
@@ -72,7 +73,8 @@ class DeviceImportService
                 $fileHash,
                 $reportPdf,
                 $ingestionSource,
-                &$storedPdfPath
+                &$storedPdfPath,
+                &$unmatchedDrugCount
             ) {
                 // Recheck inside the transaction.
                 $existing = $this->findByFileHash($fileHash);
@@ -140,11 +142,21 @@ class DeviceImportService
                             'UpdatedAt' => $now,
                         ], 'Id');
 
+                    $drugIdByCode = $this->resolveDrugIdsByCode($payload['tests']);
+                    $attemptUnmatchedCount = 0;
                     $tests = [];
 
                     foreach ($payload['tests'] as $test) {
+                        $normalizedCode = strtoupper(trim((string) ($test['substance'] ?? '')));
+                        $drugId = $normalizedCode !== '' ? ($drugIdByCode[$normalizedCode] ?? null) : null;
+
+                        if ($drugId === null) {
+                            $attemptUnmatchedCount++;
+                        }
+
                         $tests[] = [
                             'PatientHeaderId' => $patientHeaderId,
+                            'DrugId' => $drugId,
                             'Substance' => $test['substance'],
                             'SoftwareResult' => $test['software_result'] ?? null,
                             'VisualResult' => $test['visual_result'] ?? null,
@@ -154,6 +166,7 @@ class DeviceImportService
                     }
 
                     DB::table('PatientTests')->insert($tests);
+                    $unmatchedDrugCount = $attemptUnmatchedCount;
 
                     if ($reportPdf !== null) {
                         $this->attachmentStorageService->storePdfForImportedPatient(
@@ -203,6 +216,18 @@ class DeviceImportService
                     'has_pdf_attachment' => $reportPdf !== null,
                 ]
             );
+
+            if ($unmatchedDrugCount > 0) {
+                Log::channel('device')->warning(
+                    'Device import contained unmatched drug rows.',
+                    [
+                        'event' => 'unmatched_drug_codes',
+                        'patient_header_id' => $result['patient_header_id'],
+                        'ingestion_source' => $ingestionSource->value,
+                        'unmatched_drug_count' => $unmatchedDrugCount,
+                    ]
+                );
+            }
 
             try {
                 $importedHeader = PatientHeader::find($result['patient_header_id']);
@@ -275,6 +300,42 @@ class DeviceImportService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Resolve Drug IDs in a single indexed query for all distinct substance codes in a payload.
+     *
+     * @param array<int, array<string, mixed>> $payloadTests
+     * @return array<string, int>
+     */
+    private function resolveDrugIdsByCode(array $payloadTests): array
+    {
+        $normalizedCodes = [];
+
+        foreach ($payloadTests as $test) {
+            $normalized = strtoupper(trim((string) ($test['substance'] ?? '')));
+            if ($normalized !== '') {
+                $normalizedCodes[$normalized] = $normalized;
+            }
+        }
+
+        if ($normalizedCodes === []) {
+            return [];
+        }
+
+        $drugs = DB::table('drugs')
+            ->whereIn('code', array_values($normalizedCodes))
+            ->get(['id', 'code']);
+
+        $map = [];
+        foreach ($drugs as $drug) {
+            $code = strtoupper(trim((string) $drug->code));
+            if ($code !== '') {
+                $map[$code] = (int) $drug->id;
+            }
+        }
+
+        return $map;
     }
 
     private function findByFileHash(string $fileHash): ?object

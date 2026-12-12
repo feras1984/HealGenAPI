@@ -115,8 +115,17 @@ class DeviceImportTest extends TestCase
         DB::purge();
 
         Schema::dropIfExists('PatientTests');
+        Schema::dropIfExists('drugs');
         Schema::dropIfExists('PatientHeader');
         Schema::dropIfExists('devices');
+
+        Schema::create('drugs', function ($table) {
+            $table->id();
+            $table->string('name', 150);
+            $table->string('code', 50)->unique();
+            $table->unsignedInteger('cut_off');
+            $table->timestamps();
+        });
 
         Schema::create('PatientHeader', function ($table) {
             $table->increments('Id');
@@ -141,6 +150,7 @@ class DeviceImportTest extends TestCase
         Schema::create('PatientTests', function ($table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
+            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance');
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
