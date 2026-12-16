@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardRouterController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceTypeController;
 use App\Http\Controllers\DeviceUserController;
+use App\Http\Controllers\DrugConfigurationController;
 use App\Http\Controllers\DrugStatisticsController;
 use App\Http\Controllers\InspectorController;
 use App\Http\Controllers\LanguageController;
@@ -47,6 +48,13 @@ Route::middleware(['admin.auth'])->group(function () {
     Route::get('/inspector/data', [InspectorController::class, 'data'])->name('admin.inspector.data');
     Route::get('/monitor/data', [MonitorController::class, 'data'])->name('admin.monitor.data');
     Route::get('/drug-statistics/data', [DrugStatisticsController::class, 'data'])->name('admin.drug-statistics.data');
+
+    // Drug Configuration CRUD (strictly Administrator-only, enforced in controller & request)
+    Route::get('/drug-configuration/data', [DrugConfigurationController::class, 'data'])->name('admin.drug-configuration.data');
+    Route::post('/drug-configuration', [DrugConfigurationController::class, 'store'])->name('admin.drug-configuration.store');
+    Route::post('/drug-configuration/validate/code/{id?}', [DrugConfigurationController::class, 'validateCode'])->name('admin.drug-configuration.validate.code');
+    Route::match(['put', 'patch'], '/drug-configuration/{drug}', [DrugConfigurationController::class, 'update'])->name('admin.drug-configuration.update');
+    Route::delete('/drug-configuration/{drug}', [DrugConfigurationController::class, 'destroy'])->name('admin.drug-configuration.destroy');
 
     // Workflow Actions (Expert & Inspector)
     Route::post('/supervisor/tests/bulk-confirm', [SupervisorController::class, 'bulkConfirm'])->name('admin.supervisor.bulk-confirm');
@@ -213,6 +221,11 @@ Route::middleware(['admin.auth'])->group(function () {
         $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
         return redirect("/{$locale}/drug-statistics");
     });
+    Route::get('/drug-configuration', function (\Illuminate\Http\Request $request) {
+        $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
+        $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
+        return redirect("/{$locale}/drug-configuration");
+    });
     Route::get('/audit-logs', function (\Illuminate\Http\Request $request) {
         $locale = $request->cookie('locale') ?? ($request->hasSession() ? $request->session()->get('locale') : null) ?? 'en';
         $locale = in_array($locale, ['en', 'ar'], true) ? $locale : 'en';
@@ -260,6 +273,7 @@ Route::prefix('{locale}')
         Route::get('/notifications/{notification}', [NotificationReviewController::class, 'show'])->name('admin.notifications.review');
         Route::get('/monitor', [MonitorController::class, 'index'])->name('admin.monitor');
         Route::get('/drug-statistics', [DrugStatisticsController::class, 'index'])->name('admin.drug-statistics');
+        Route::get('/drug-configuration', [DrugConfigurationController::class, 'index'])->name('admin.drug-configuration');
         Route::get('/tests', [PatientController::class, 'index'])->name('patient.test');
         Route::get('/tests/{patient}', [PatientController::class, 'show'])->name('patient.show');
         Route::get('/inspector/dashboard', [InspectorController::class, 'index'])->name('admin.inspector.dashboard');

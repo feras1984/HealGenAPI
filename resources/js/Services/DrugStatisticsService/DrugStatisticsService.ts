@@ -26,8 +26,8 @@ export const fetchDrugStatistics = (
     if (filters.statusScope) {
         params.statusScope = filters.statusScope;
     }
-    if (filters.drugId !== undefined && filters.drugId !== null && filters.drugId !== '') {
-        params.drugId = filters.drugId;
+    if (filters.drugCode !== undefined && filters.drugCode !== null && filters.drugCode !== '') {
+        params.drugCode = filters.drugCode;
     }
 
     return axios.get<DrugStatisticsApiResponse>('/drug-statistics/data', { params });

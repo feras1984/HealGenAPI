@@ -15,23 +15,19 @@ class PatientTest extends Model
 
     protected $fillable = [
         'PatientHeaderId',
-        'DrugId',
         'Substance',
+        'DrugName',
+        'CutOff',
         'SoftwareResult',
         'VisualResult',
     ];
 
     protected $casts = [
-        'DrugId' => 'integer',
+        'CutOff' => 'integer',
     ];
 
     public function patientHeader(): BelongsTo
     {
         return $this->belongsTo(PatientHeader::class, 'PatientHeaderId', 'Id');
-    }
-
-    public function drug(): BelongsTo
-    {
-        return $this->belongsTo(Drug::class, 'DrugId', 'id');
     }
 }

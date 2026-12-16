@@ -160,14 +160,15 @@ class NotificationBackfillTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('Substance');
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();

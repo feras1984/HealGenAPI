@@ -3,10 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Drug;
-use App\Models\PatientHeader;
-use App\Models\PatientTest;
-use App\Services\PatientService\PatientTestDrugBackfillService;
-use Database\Seeders\DrugSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -50,75 +46,128 @@ class DrugsMasterTableMigrationTest extends TestCase
         });
     }
 
-    public function test_drugs_migration_creates_table_populates_16_master_drugs_and_enforces_unique_code(): void
+    public function test_drugs_migration_creates_empty_table_enforces_unique_code_and_allows_null_or_zero_cut_off(): void
     {
-        $migration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
+        $migration = require database_path('migrations/2026_12_15_000001_configure_drugs_table_schema.php');
         $migration->up();
 
         $this->assertTrue(Schema::hasTable('drugs'));
         $this->assertTrue(Schema::hasColumns('drugs', ['id', 'name', 'code', 'cut_off', 'created_at', 'updated_at']));
-        $this->assertSame(16, Drug::count());
+        // Must initially be completely empty (zero default seeded records)
+        $this->assertSame(0, Drug::count());
 
-        $expected = [
-            'AMP' => ['Amphetamine', 1000],
-            'MTH' => ['Methamphetamine', 1000],
-            'BAR' => ['Barbiturate', 300],
-            'BUP' => ['Buprenorphine', 5],
-            'BZO' => ['Benzodiazepine', 300],
-            'COC' => ['Cocaine', 300],
-            'K3' => ['AB PINACA', 10],
-            'KET' => ['Ketamine', 100],
-            'MTD' => ['Methadone', 300],
-            'OPI' => ['Opiate', 300],
-            'PGB' => ['Pregabalin', 500],
-            'THC' => ['Cannabinoid', 50],
-            'TRA' => ['Tramadol', 300],
-            'PCP' => ['Phencyclidine', 25],
-            'MDMA' => ['Methylenedioxymethamphetamine', 500],
-            'K2' => ['Synthetic Cannabinoids (Spice)', 25],
-        ];
+        // Valid insert with positive cut_off, zero cut_off, and NULL cut_off
+        DB::table('drugs')->insert([
+            [
+                'name' => 'Amphetamine',
+                'code' => 'AMP',
+                'cut_off' => 1000,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'name' => 'Pending Drug',
+                'code' => 'PND',
+                'cut_off' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'name' => 'Zero Threshold Drug',
+                'code' => 'ZRO',
+                'cut_off' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
 
-        foreach ($expected as $code => [$name, $cutOff]) {
-            $drug = Drug::where('code', $code)->first();
-            $this->assertNotNull($drug, "Missing master drug code: {$code}");
-            $this->assertSame($name, $drug->name);
-            $this->assertSame($cutOff, $drug->cut_off);
-            $this->assertIsInt($drug->cut_off);
-        }
+        $pending = Drug::where('code', 'PND')->firstOrFail();
+        $this->assertNull($pending->cut_off);
+
+        $zero = Drug::where('code', 'ZRO')->firstOrFail();
+        $this->assertSame(0, $zero->cut_off);
 
         // Duplicate code must violate unique constraint
         $this->expectException(QueryException::class);
         DB::table('drugs')->insert([
             'name' => 'Duplicate Amphetamine',
             'code' => 'AMP',
-            'cut_off' => 1000,
+            'cut_off' => 500,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
     }
 
-    public function test_drug_seeder_is_idempotent_and_preserves_ids(): void
+    public function test_fresh_2026_12_12_drugs_migration_also_creates_empty_table_with_nullable_cut_off(): void
     {
-        $migration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
-        $migration->up();
+        $legacyDrugsMigration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
+        $legacyDrugsMigration->up();
 
-        $originalIds = Drug::orderBy('code')->pluck('id', 'code')->all();
+        $this->assertTrue(Schema::hasTable('drugs'));
+        $this->assertSame(0, Drug::count());
 
-        $stats = DrugSeeder::seedMasterDrugs();
-        $this->assertSame(0, $stats['inserted']);
-        $this->assertSame(0, $stats['updated']);
-        $this->assertSame(16, $stats['unchanged']);
-        $this->assertSame(16, Drug::count());
+        $drug = Drug::create([
+            'name' => 'Unconfirmed Substance',
+            'code' => 'UNC',
+            'cut_off' => null,
+        ]);
 
-        // Also run via Artisan seeder invocation
-        $this->artisan('db:seed', ['--class' => DrugSeeder::class])->assertSuccessful();
-        $this->assertSame(16, Drug::count());
-        $this->assertSame($originalIds, Drug::orderBy('code')->pluck('id', 'code')->all());
+        $this->assertNull($drug->fresh()->cut_off);
     }
 
-    public function test_patient_tests_drug_id_migration_backfills_known_codes_preserves_unmatched_and_rolls_back_cleanly(): void
+    public function test_existing_drugs_table_with_non_null_cut_off_is_altered_to_nullable_without_seeding(): void
+    {
+        Schema::create('drugs', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 150);
+            $table->string('code', 50)->unique('uq_drugs_code');
+            $table->unsignedInteger('cut_off');
+            $table->timestamps();
+        });
+
+        DB::table('drugs')->insert([
+            'name' => 'Existing Centre Drug',
+            'code' => 'AMP',
+            'cut_off' => 1000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_15_000001_configure_drugs_table_schema.php');
+        $migration->up();
+
+        // Preserves existing row and does not insert defaults
+        $this->assertSame(1, Drug::count());
+
+        // Now accepts NULL cut_off
+        DB::table('drugs')->insert([
+            'name' => 'New Unconfirmed Drug',
+            'code' => 'NEW',
+            'cut_off' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertNull(Drug::where('code', 'NEW')->firstOrFail()->cut_off);
+    }
+
+    public function test_patient_tests_snapshot_migration_and_drug_id_removal_preserve_historical_rows_and_roll_back(): void
     {
         $this->createLegacyPatientTables();
+
+        // Simulate an existing Centre database that previously ran the 2026_12_12 migrations
+        $legacyDrugsMigration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
+        $legacyDrugsMigration->up();
+        $legacyDrugIdMigration = require database_path('migrations/2026_12_12_000002_add_drug_id_to_patient_tests_table.php');
+        $legacyDrugIdMigration->up();
+
+        $ampId = DB::table('drugs')->insertGetId([
+            'name' => 'Amphetamine',
+            'code' => 'AMP',
+            'cut_off' => 1000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $headerId = DB::table('PatientHeader')->insertGetId([
             'PatientId' => 'P-HIST-001',
@@ -128,217 +177,63 @@ class DrugsMasterTableMigrationTest extends TestCase
             'UpdatedAt' => now(),
         ]);
 
-        // Seed historical PatientTests including matched, trimmed/case variant, and unmatched codes
-        $ampId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => 'AMP',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $thcLowerId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => ' thc ',
-            'SoftwareResult' => '(+)Positive',
-            'VisualResult' => '(+)Positive',
-            'CreatedAt' => now(),
-        ]);
-        $k2Id = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => 'K2',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $fenId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => 'FEN',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $metId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => 'MET',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $mopId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => 'MOP',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $emptyId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $headerId,
-            'Substance' => '   ',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
+        DB::table('PatientTests')->insert([
+            [
+                'PatientHeaderId' => $headerId,
+                'DrugId' => $ampId,
+                'Substance' => 'AMP',
+                'SoftwareResult' => '(-)Negative',
+                'VisualResult' => '(-)Negative',
+                'CreatedAt' => now(),
+                'UpdatedAt' => now(),
+            ],
+            [
+                'PatientHeaderId' => $headerId,
+                'DrugId' => null,
+                'Substance' => 'MET',
+                'SoftwareResult' => '(+)Positive',
+                'VisualResult' => '(+)Positive',
+                'CreatedAt' => now(),
+                'UpdatedAt' => now(),
+            ],
         ]);
 
-        $drugsMigration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
-        $drugsMigration->up();
+        // Run Wave 3.1, 3.2, 3.3 migrations in sequence
+        $m1 = require database_path('migrations/2026_12_15_000001_configure_drugs_table_schema.php');
+        $m2 = require database_path('migrations/2026_12_15_000002_add_drug_snapshot_columns_to_patient_tests_table.php');
+        $m3 = require database_path('migrations/2026_12_15_000003_drop_drug_id_from_patient_tests_table.php');
 
-        $linkMigration = require database_path('migrations/2026_12_12_000002_add_drug_id_to_patient_tests_table.php');
-        $linkMigration->up();
+        $m1->up();
+        $m2->up();
+        $m3->up();
 
-        $this->assertTrue(Schema::hasColumn('PatientTests', 'DrugId'));
-        $this->assertSame(7, DB::table('PatientTests')->count());
-
-        $ampDrug = Drug::where('code', 'AMP')->firstOrFail();
-        $thcDrug = Drug::where('code', 'THC')->firstOrFail();
-        $k2Drug = Drug::where('code', 'K2')->firstOrFail();
-
-        // Matched rows linked accurately without altering Substance
-        $this->assertSame($ampDrug->id, (int) DB::table('PatientTests')->where('Id', $ampId)->value('DrugId'));
-        $this->assertSame('AMP', DB::table('PatientTests')->where('Id', $ampId)->value('Substance'));
-
-        $this->assertSame($thcDrug->id, (int) DB::table('PatientTests')->where('Id', $thcLowerId)->value('DrugId'));
-        $this->assertSame(' thc ', DB::table('PatientTests')->where('Id', $thcLowerId)->value('Substance'));
-
-        $this->assertSame($k2Drug->id, (int) DB::table('PatientTests')->where('Id', $k2Id)->value('DrugId'));
-
-        // Unmatched rows preserved with DrugId = NULL and never assigned arbitrary DrugIds
-        $this->assertNull(DB::table('PatientTests')->where('Id', $fenId)->value('DrugId'));
-        $this->assertSame('FEN', DB::table('PatientTests')->where('Id', $fenId)->value('Substance'));
-
-        $this->assertNull(DB::table('PatientTests')->where('Id', $metId)->value('DrugId'));
-        $this->assertNull(DB::table('PatientTests')->where('Id', $mopId)->value('DrugId'));
-        $this->assertNull(DB::table('PatientTests')->where('Id', $emptyId)->value('DrugId'));
-
-        // Verify Eloquent relationships both ways
-        $ampTest = PatientTest::with('drug')->findOrFail($ampId);
-        $this->assertNotNull($ampTest->drug);
-        $this->assertSame('Amphetamine', $ampTest->drug->name);
-        $this->assertSame(1000, $ampTest->drug->cut_off);
-        $this->assertCount(1, $ampDrug->patientTests);
-        $this->assertSame($ampId, $ampDrug->patientTests->first()->Id);
-
-        $fenTest = PatientTest::with('drug')->findOrFail($fenId);
-        $this->assertNull($fenTest->DrugId);
-        $this->assertNull($fenTest->drug);
-
-        // Verify rollback drops DrugId and drugs cleanly while preserving all 7 PatientTests rows & Substance
-        $linkMigration->down();
+        $this->assertTrue(Schema::hasColumn('PatientTests', 'DrugName'));
+        $this->assertTrue(Schema::hasColumn('PatientTests', 'CutOff'));
         $this->assertFalse(Schema::hasColumn('PatientTests', 'DrugId'));
-        $this->assertSame(7, DB::table('PatientTests')->count());
-        $this->assertSame('AMP', DB::table('PatientTests')->where('Id', $ampId)->value('Substance'));
-        $this->assertSame('FEN', DB::table('PatientTests')->where('Id', $fenId)->value('Substance'));
 
-        $drugsMigration->down();
-        $this->assertFalse(Schema::hasTable('drugs'));
-    }
+        // Verify all historical rows are preserved untouched and NOT backfilled from dbo.drugs
+        $rows = DB::table('PatientTests')->orderBy('Id')->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame('AMP', $rows[0]->Substance);
+        $this->assertNull($rows[0]->DrugName);
+        $this->assertNull($rows[0]->CutOff);
+        $this->assertSame('(-)Negative', $rows[0]->SoftwareResult);
+        $this->assertSame('MET', $rows[1]->Substance);
+        $this->assertNull($rows[1]->DrugName);
+        $this->assertNull($rows[1]->CutOff);
 
-    public function test_backfill_service_and_command_support_dry_run_and_idempotent_reexecution(): void
-    {
-        $this->createLegacyPatientTables();
+        // Verify no FK or index remains for DrugId on SQLite
+        $fks = DB::select("PRAGMA foreign_key_list('PatientTests')");
+        foreach ($fks as $fk) {
+            $this->assertNotSame('DrugId', $fk->from ?? null);
+        }
 
-        $drugsMigration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
-        $drugsMigration->up();
-
-        $linkMigration = require database_path('migrations/2026_12_12_000002_add_drug_id_to_patient_tests_table.php');
-        $linkMigration->up();
-
-        $header = PatientHeader::create([
-            'PatientId' => 'P-CMD-001',
-            'Status' => 'Imported',
-            'IngestionSource' => 'excel',
-            'CreatedAt' => now(),
-            'UpdatedAt' => now(),
-        ]);
-
-        // Insert unmapped rows after migration to simulate future backfill run
-        $cocId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $header->Id,
-            'Substance' => 'COC',
-            'DrugId' => null,
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-        $fenId = DB::table('PatientTests')->insertGetId([
-            'PatientHeaderId' => $header->Id,
-            'Substance' => 'FEN',
-            'DrugId' => null,
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => now(),
-        ]);
-
-        // Dry run must NOT modify any rows
-        $service = app(PatientTestDrugBackfillService::class);
-        $preview = $service->backfill(true);
-        $this->assertTrue($preview['dryRun']);
-        $this->assertSame(2, $preview['totalRecords']);
-        $this->assertSame(0, $preview['alreadyMapped']);
-        $this->assertSame(1, $preview['newlyMapped']);
-        $this->assertSame(1, $preview['unmatchedCount']);
-        $this->assertSame(['FEN' => 1], $preview['unmatchedCodes']);
-        $this->assertNull(DB::table('PatientTests')->where('Id', $cocId)->value('DrugId'));
-
-        $this->artisan('patient-tests:backfill-drug-ids', ['--dry-run' => true])->assertSuccessful();
-        $this->assertNull(DB::table('PatientTests')->where('Id', $cocId)->value('DrugId'));
-
-        // Live command updates COC and leaves FEN NULL
-        $this->artisan('patient-tests:backfill-drug-ids')->assertSuccessful();
-        $cocDrug = Drug::where('code', 'COC')->firstOrFail();
-        $this->assertSame($cocDrug->id, (int) DB::table('PatientTests')->where('Id', $cocId)->value('DrugId'));
-        $this->assertNull(DB::table('PatientTests')->where('Id', $fenId)->value('DrugId'));
-
-        // Re-running is idempotent: 0 newly mapped, 1 already mapped, 1 unmatched
-        $secondRun = $service->backfill(false);
-        $this->assertSame(1, $secondRun['alreadyMapped']);
-        $this->assertSame(0, $secondRun['newlyMapped']);
-        $this->assertSame(1, $secondRun['totalMapped']);
-        $this->assertSame(1, $secondRun['unmatchedCount']);
-        $this->assertSame(['FEN' => 1], $secondRun['unmatchedCodes']);
-    }
-
-    public function test_foreign_key_integrity_enforced_and_deleting_drug_nulls_drug_id_without_deleting_patient_test(): void
-    {
-        $this->createLegacyPatientTables();
-
-        $drugsMigration = require database_path('migrations/2026_12_12_000001_create_drugs_table.php');
-        $drugsMigration->up();
-
-        $linkMigration = require database_path('migrations/2026_12_12_000002_add_drug_id_to_patient_tests_table.php');
-        $linkMigration->up();
-
-        $header = PatientHeader::create([
-            'PatientId' => 'P-FK-001',
-            'Status' => 'Imported',
-            'IngestionSource' => 'excel',
-            'CreatedAt' => now(),
-            'UpdatedAt' => now(),
-        ]);
-
-        $bupDrug = Drug::where('code', 'BUP')->firstOrFail();
-
-        $test = PatientTest::create([
-            'PatientHeaderId' => $header->Id,
-            'DrugId' => $bupDrug->id,
-            'Substance' => 'BUP',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-        ]);
-
-        // Deleting referenced drug sets DrugId to NULL without deleting PatientTests row
-        $bupDrug->delete();
-        $test->refresh();
-        $this->assertNull($test->DrugId);
-        $this->assertSame('BUP', $test->Substance);
-
-        // Inserting invalid DrugId fails FK constraint
-        $this->expectException(QueryException::class);
-        PatientTest::create([
-            'PatientHeaderId' => $header->Id,
-            'DrugId' => 999999,
-            'Substance' => 'BUP',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-        ]);
+        // Verify rollback restores DrugId and removes DrugName/CutOff without losing rows
+        $m3->down();
+        $this->assertTrue(Schema::hasColumn('PatientTests', 'DrugId'));
+        $m2->down();
+        $this->assertFalse(Schema::hasColumn('PatientTests', 'DrugName'));
+        $this->assertFalse(Schema::hasColumn('PatientTests', 'CutOff'));
+        $this->assertSame(2, DB::table('PatientTests')->count());
     }
 }

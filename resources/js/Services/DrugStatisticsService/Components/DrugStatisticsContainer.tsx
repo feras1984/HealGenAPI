@@ -59,7 +59,7 @@ const DrugStatisticsContainer: React.FC<DrugStatisticsContainerProps> = ({
         dateFrom: initialFilters.dateFrom ?? '',
         dateTo: initialFilters.dateTo ?? '',
         statusScope: initialFilters.statusScope ?? 'all',
-        drugId: initialFilters.drugId ?? '',
+        drugCode: initialFilters.drugCode ?? '',
     });
     const [loading, setLoading] = useState<boolean>(false);
     const [activeTab, setActiveTab] = useState<'all' | 'location'>('all');
@@ -120,7 +120,7 @@ const DrugStatisticsContainer: React.FC<DrugStatisticsContainerProps> = ({
             dateFrom: '',
             dateTo: '',
             statusScope: 'all',
-            drugId: '',
+            drugCode: '',
         };
         setFilters(cleared);
         loadStatistics(cleared);
@@ -240,12 +240,12 @@ const DrugStatisticsContainer: React.FC<DrugStatisticsContainerProps> = ({
                         <InputLabel>{t('drugStats.filterDrug') || 'Substance'}</InputLabel>
                         <Select
                             label={t('drugStats.filterDrug') || 'Substance'}
-                            value={filters.drugId ?? ''}
-                            onChange={(e) => updateFilter('drugId', e.target.value)}
+                            value={filters.drugCode ?? ''}
+                            onChange={(e) => updateFilter('drugCode', e.target.value)}
                         >
                             <MenuItem value="">{t('drugStats.allDrugsOption') || 'All Substances'}</MenuItem>
                             {drugs.map((drug) => (
-                                <MenuItem key={drug.id} value={String(drug.id)}>
+                                <MenuItem key={drug.id} value={drug.code}>
                                     {drug.code} — {drug.name}
                                 </MenuItem>
                             ))}

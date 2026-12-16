@@ -124,9 +124,12 @@ class DrugStatisticsService
         if (!in_array($statusScope, ['all', 'confirmed', 'pending'], true)) {
             $statusScope = 'all';
         }
-        $drugIdFilter = !empty($filters['drugId']) && is_numeric($filters['drugId'])
-            ? (int) $filters['drugId']
+        $drugCodeFilter = !empty($filters['drugCode']) && is_string($filters['drugCode'])
+            ? strtoupper(trim($filters['drugCode']))
             : null;
+        if ($drugCodeFilter === '') {
+            $drugCodeFilter = null;
+        }
 
         // 1. Load reference locations (1 query)
         $locationsQuery = DB::table('locations')->select(['id', 'name', 'code'])->orderBy('name');
@@ -148,29 +151,27 @@ class DrugStatisticsService
             );
         }
 
-        // 2. Single joined query for all filtered PatientTests rows (1 query, zero N+1)
+        // 2. Single joined query for all filtered PatientTests rows (1 query, zero N+1, zero live drugs join)
         $rowsQuery = DB::table('PatientTests as pt')
             ->join('PatientHeader as ph', 'ph.Id', '=', 'pt.PatientHeaderId')
-            ->leftJoin('drugs as dr', 'dr.id', '=', 'pt.DrugId')
             ->leftJoin('devices as dev', 'dev.id', '=', 'ph.DeviceId')
             ->leftJoin('locations as loc', 'loc.id', '=', 'dev.location_id')
             ->select([
                 'pt.Id as test_id',
                 'pt.PatientHeaderId as header_id',
-                'pt.DrugId as drug_id',
                 'pt.Substance as substance',
+                'pt.DrugName as drug_name',
+                'pt.CutOff as drug_cut_off',
                 'pt.SoftwareResult as software_result',
                 'pt.VisualResult as visual_result',
                 'ph.Status as header_status',
                 'ph.DateTime as device_datetime',
                 'ph.CreatedAt as header_created_at',
-                'dr.name as drug_name',
-                'dr.code as drug_code',
-                'dr.cut_off as drug_cut_off',
                 'loc.id as location_id',
                 'loc.name as location_name',
                 'loc.code as location_code',
-            ]);
+            ])
+            ->orderByDesc('pt.Id');
 
         if ($locationFilter === 'unassigned') {
             $rowsQuery->whereNull('dev.location_id');
@@ -192,8 +193,11 @@ class DrugStatisticsService
             $rowsQuery->whereIn('ph.Status', self::PENDING_STATUSES);
         }
 
-        if ($drugIdFilter !== null) {
-            $rowsQuery->where('pt.DrugId', $drugIdFilter);
+        if ($drugCodeFilter !== null) {
+            $expr = DB::getDriverName() === 'sqlsrv'
+                ? 'UPPER(LTRIM(RTRIM(pt.Substance)))'
+                : 'UPPER(TRIM(pt.Substance))';
+            $rowsQuery->whereRaw("{$expr} = ?", [$drugCodeFilter]);
         }
 
         $rows = $rowsQuery->get();
@@ -239,18 +243,20 @@ class DrugStatisticsService
                 $totalNegative++;
             }
 
-            // Identify drug key (mapped via DrugId or unmapped via normalized Substance)
-            $hasDrug = $row->drug_id !== null && $row->drug_code !== null;
+            // Identify drug key and snapshot metadata directly from PatientTests
             $normalizedSubstance = strtoupper(trim((string) ($row->substance ?? '')));
             if ($normalizedSubstance === '') {
                 $normalizedSubstance = 'UNKNOWN';
             }
 
-            $drugKey = $hasDrug ? 'drug:' . (int) $row->drug_id : 'raw:' . $normalizedSubstance;
-            $drugCode = $hasDrug ? (string) $row->drug_code : $normalizedSubstance;
-            $drugName = $hasDrug ? (string) $row->drug_name : null;
-            $cutOff = $hasDrug && $row->drug_cut_off !== null ? (int) $row->drug_cut_off : null;
-            $drugId = $hasDrug ? (int) $row->drug_id : null;
+            $snapshotName = $row->drug_name !== null && trim((string) $row->drug_name) !== ''
+                ? trim((string) $row->drug_name)
+                : null;
+            $hasDrug = $snapshotName !== null;
+            $drugKey = 'code:' . $normalizedSubstance;
+            $drugCode = $normalizedSubstance;
+            $drugName = $snapshotName;
+            $cutOff = $row->drug_cut_off !== null ? (int) $row->drug_cut_off : null;
 
             // Identify location bucket
             if ($row->location_id !== null) {
@@ -277,7 +283,15 @@ class DrugStatisticsService
 
             // Update global drug accumulator
             if (!isset($globalDrugs[$drugKey])) {
-                $globalDrugs[$drugKey] = $this->initDrugBucket($drugKey, $drugId, $drugCode, $drugName, $cutOff, $hasDrug);
+                $globalDrugs[$drugKey] = $this->initDrugBucket($drugKey, $drugCode, $drugName, $cutOff, $hasDrug);
+            } else {
+                if ($globalDrugs[$drugKey]['drugName'] === null && $drugName !== null) {
+                    $globalDrugs[$drugKey]['drugName'] = $drugName;
+                    $globalDrugs[$drugKey]['isMapped'] = true;
+                }
+                if ($globalDrugs[$drugKey]['cutOff'] === null && $cutOff !== null) {
+                    $globalDrugs[$drugKey]['cutOff'] = $cutOff;
+                }
             }
             $this->accumulateDrugRow($globalDrugs[$drugKey], $isPositive, $isNegative, $isAbnormal, $swClass, $visClass);
             if ($isPositive) {
@@ -298,7 +312,15 @@ class DrugStatisticsService
             }
 
             if (!isset($locBucket['_substances'][$drugKey])) {
-                $locBucket['_substances'][$drugKey] = $this->initDrugBucket($drugKey, $drugId, $drugCode, $drugName, $cutOff, $hasDrug);
+                $locBucket['_substances'][$drugKey] = $this->initDrugBucket($drugKey, $drugCode, $drugName, $cutOff, $hasDrug);
+            } else {
+                if ($locBucket['_substances'][$drugKey]['drugName'] === null && $drugName !== null) {
+                    $locBucket['_substances'][$drugKey]['drugName'] = $drugName;
+                    $locBucket['_substances'][$drugKey]['isMapped'] = true;
+                }
+                if ($locBucket['_substances'][$drugKey]['cutOff'] === null && $cutOff !== null) {
+                    $locBucket['_substances'][$drugKey]['cutOff'] = $cutOff;
+                }
             }
             $this->accumulateDrugRow($locBucket['_substances'][$drugKey], $isPositive, $isNegative, $isAbnormal, $swClass, $visClass);
             unset($locBucket);
@@ -357,7 +379,6 @@ class DrugStatisticsService
             $topSubstance = ($substances !== [] && $substances[0]['positiveCount'] > 0)
                 ? [
                     'drugKey' => $substances[0]['drugKey'],
-                    'drugId' => $substances[0]['drugId'],
                     'drugCode' => $substances[0]['drugCode'],
                     'drugName' => $substances[0]['drugName'],
                     'cutOff' => $substances[0]['cutOff'],
@@ -491,7 +512,6 @@ class DrugStatisticsService
         // 8. Executive KPIs
         $mostConsumedOverall = ($allLocations !== [] && $allLocations[0]['positiveCount'] > 0)
             ? [
-                'drugId' => $allLocations[0]['drugId'],
                 'drugCode' => $allLocations[0]['drugCode'],
                 'drugName' => $allLocations[0]['drugName'],
                 'cutOff' => $allLocations[0]['cutOff'],
@@ -549,7 +569,7 @@ class DrugStatisticsService
                 'dateFrom' => $dateFrom,
                 'dateTo' => $dateTo,
                 'statusScope' => $statusScope,
-                'drugId' => $drugIdFilter,
+                'drugCode' => $drugCodeFilter,
             ],
         ];
     }
@@ -579,7 +599,6 @@ class DrugStatisticsService
      */
     private function initDrugBucket(
         string $drugKey,
-        ?int $drugId,
         string $drugCode,
         ?string $drugName,
         ?int $cutOff,
@@ -587,7 +606,6 @@ class DrugStatisticsService
     ): array {
         return [
             'drugKey' => $drugKey,
-            'drugId' => $drugId,
             'drugCode' => $drugCode,
             'drugName' => $drugName,
             'cutOff' => $cutOff,
@@ -647,7 +665,6 @@ class DrugStatisticsService
             $item = [
                 'rank' => 0,
                 'drugKey' => $bucket['drugKey'],
-                'drugId' => $bucket['drugId'],
                 'drugCode' => $bucket['drugCode'],
                 'drugName' => $bucket['drugName'],
                 'cutOff' => $bucket['cutOff'],

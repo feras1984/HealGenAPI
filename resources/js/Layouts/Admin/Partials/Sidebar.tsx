@@ -18,6 +18,7 @@ const tabKeyMap: Record<string, string> = {
     'Monitor': 'nav.monitor',
     'Operational Monitor': 'nav.monitor',
     'Drug Statistics': 'nav.drugStatistics',
+    'Drug Configuration': 'nav.drugConfiguration',
     'Inspector Queue': 'nav.inspectorQueue',
     'Supervisor Queue': 'nav.supervisorQueue',
     'Tests': 'nav.tests',

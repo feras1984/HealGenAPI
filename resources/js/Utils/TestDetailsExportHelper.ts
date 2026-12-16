@@ -261,7 +261,7 @@ export const exportTestDetailsToExcel = (patient: PatientHeader): void => {
         patient.tests.forEach((substance, idx) => {
             const cutOffValue = substance.cutOff !== null && substance.cutOff !== undefined
                 ? substance.cutOff
-                : '-';
+                : 'Not configured';
 
             rows.push({
                 index: currentRowIndex++,
@@ -478,7 +478,7 @@ export const exportTestDetailsToPdf = (patient: PatientHeader): void => {
                 sRow.cells.getCell(2).value = test.drugName || '-';
                 sRow.cells.getCell(3).value = test.cutOff !== null && test.cutOff !== undefined
                     ? `${test.cutOff} ng/mL`
-                    : '-';
+                    : 'Not configured';
                 sRow.cells.getCell(4).value = test.softwareResult || '-';
                 sRow.cells.getCell(5).value = test.visualResult || '-';
             });

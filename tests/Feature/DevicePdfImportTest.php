@@ -155,15 +155,16 @@ class DevicePdfImportTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance');
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
             $table->dateTime('CreatedAt')->nullable();
@@ -240,6 +241,35 @@ class DevicePdfImportTest extends TestCase
             'assigned_at' => Carbon::now()->subDay(),
             'is_active' => true,
         ]);
+
+        $now = now();
+        $configuredDrugs = [
+            ['name' => 'Methamphetamine', 'code' => 'MET', 'cut_off' => 1000],
+            ['name' => 'Cocaine', 'code' => 'COC', 'cut_off' => 300],
+            ['name' => 'Methylenedioxymethamphetamine', 'code' => 'MDMA', 'cut_off' => 500],
+            ['name' => 'Morphine', 'code' => 'MOP', 'cut_off' => 300],
+            ['name' => 'Methadone', 'code' => 'MTD', 'cut_off' => 300],
+            ['name' => 'Benzodiazepine', 'code' => 'BZO', 'cut_off' => 300],
+            ['name' => 'Barbiturate', 'code' => 'BAR', 'cut_off' => 300],
+            ['name' => 'Ketamine', 'code' => 'KET', 'cut_off' => 100],
+            ['name' => 'Buprenorphine', 'code' => 'BUP', 'cut_off' => 5],
+            ['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50],
+            ['name' => 'Tramadol', 'code' => 'TRA', 'cut_off' => 300],
+            ['name' => 'AB PINACA', 'code' => 'K3', 'cut_off' => 10],
+            ['name' => 'Pregabalin', 'code' => 'PGB', 'cut_off' => 500],
+            ['name' => 'Phencyclidine', 'code' => 'PCP', 'cut_off' => 25],
+            ['name' => 'Opiate', 'code' => 'OPI', 'cut_off' => 300],
+            ['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000],
+        ];
+        foreach ($configuredDrugs as $drug) {
+            DB::table('drugs')->insert([
+                'name' => $drug['name'],
+                'code' => $drug['code'],
+                'cut_off' => $drug['cut_off'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     /**

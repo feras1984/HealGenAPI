@@ -2,12 +2,11 @@ export interface DrugOption {
     id: number;
     name: string;
     code: string;
-    cutOff: number;
+    cutOff: number | null;
 }
 
 export interface MostConsumedSpotlight {
     drugKey?: string;
-    drugId: number | null;
     drugCode: string;
     drugName: string | null;
     cutOff: number | null;
@@ -47,7 +46,6 @@ export interface DrugStatisticsKpis {
 export interface DrugStatRow {
     rank: number;
     drugKey: string;
-    drugId: number | null;
     drugCode: string;
     drugName: string | null;
     cutOff: number | null;
@@ -134,7 +132,7 @@ export interface DrugStatisticsFilters {
     dateFrom?: string | null;
     dateTo?: string | null;
     statusScope?: 'all' | 'confirmed' | 'pending';
-    drugId?: string | number | null;
+    drugCode?: string | null;
 }
 
 export interface DrugStatisticsPayload {
@@ -149,6 +147,6 @@ export interface DrugStatisticsPayload {
         dateFrom: string | null;
         dateTo: string | null;
         statusScope: 'all' | 'confirmed' | 'pending';
-        drugId: number | null;
+        drugCode: string | null;
     };
 }

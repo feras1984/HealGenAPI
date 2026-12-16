@@ -2,7 +2,6 @@ class PatientTest {
     id: number;
     patientHeaderId: number;
     substance: string;
-    drugId?: number | null;
     drugCode?: string;
     drugName?: string | null;
     cutOff?: number | null;
@@ -14,7 +13,6 @@ class PatientTest {
         id = -1,
         patientHeaderId = -1,
         substance = '',
-        drugId = null as number | null,
         drugCode = undefined as string | undefined,
         drugName = null as string | null,
         cutOff = null as number | null,
@@ -25,7 +23,6 @@ class PatientTest {
         this.id = id;
         this.patientHeaderId = patientHeaderId;
         this.substance = substance;
-        this.drugId = drugId;
         this.drugCode = drugCode ?? substance;
         this.drugName = drugName;
         this.cutOff = cutOff;

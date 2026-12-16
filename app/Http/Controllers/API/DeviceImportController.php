@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\API;
 
 use App\Enums\IngestionSourceEnum;
+use App\Exceptions\DrugConfigurationIntegrityException;
+use App\Exceptions\UnknownDrugCodeException;
 use App\Http\Controllers\Controller;
 use App\Services\DeviceImportService\DeviceImportService;
 use App\Services\PatientService\TestAttachmentStorageService;
@@ -65,18 +67,42 @@ class DeviceImportController extends Controller
         $deviceId = isset($validated['device_id']) ? (int) $validated['device_id'] : null;
         $deviceCode = $validated['device_code'] ?? null;
 
-        $result = $isMultipart
-            ? $this->deviceImportService->import(
-                $validated,
-                $deviceId,
-                $deviceCode,
-                $reportPdf
-            )
-            : $this->deviceImportService->import(
-                $validated,
-                $deviceId,
-                $deviceCode
-            );
+        try {
+            $result = $isMultipart
+                ? $this->deviceImportService->import(
+                    $validated,
+                    $deviceId,
+                    $deviceCode,
+                    $reportPdf
+                )
+                : $this->deviceImportService->import(
+                    $validated,
+                    $deviceId,
+                    $deviceCode
+                );
+        } catch (UnknownDrugCodeException $exception) {
+            return response()->json([
+                'success' => false,
+                'code' => 'UNKNOWN_DRUG_CODE',
+                'message' => $exception->getMessage(),
+                'unknown_drug_codes' => $exception->getUnknownCodes(),
+                'errors' => [
+                    'tests' => [
+                        sprintf(
+                            'Unconfigured drug code(s): %s. Please configure these drugs before importing.',
+                            implode(', ', $exception->getUnknownCodes())
+                        ),
+                    ],
+                ],
+            ], 422);
+        } catch (DrugConfigurationIntegrityException $exception) {
+            return response()->json([
+                'success' => false,
+                'code' => 'DRUG_CONFIGURATION_INTEGRITY_ERROR',
+                'message' => $exception->getMessage(),
+                'duplicate_drug_codes' => $exception->getDuplicateCodes(),
+            ], 500);
+        }
 
         $httpStatus = $result['duplicate'] ? 200 : 201;
 

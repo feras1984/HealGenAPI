@@ -123,9 +123,17 @@ class DeviceImportTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
+
+        DB::table('drugs')->insert([
+            'name' => 'Cannabinoid',
+            'code' => 'THC',
+            'cut_off' => 50,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         Schema::create('PatientHeader', function ($table) {
             $table->increments('Id');
@@ -150,8 +158,9 @@ class DeviceImportTest extends TestCase
         Schema::create('PatientTests', function ($table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance');
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
             $table->dateTime('CreatedAt')->nullable();

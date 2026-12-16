@@ -12,7 +12,6 @@ use App\Models\PatientTest;
 use App\Services\HISService;
 use App\Services\HL7Service;
 use App\Services\PatientService;
-use Database\Seeders\DrugSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -38,7 +37,6 @@ class PatientServiceMappedOutputTest extends TestCase
         DB::statement('PRAGMA foreign_keys = ON');
 
         $this->createSchema();
-        DrugSeeder::seedMasterDrugs();
         $this->seedDevice();
     }
 
@@ -86,7 +84,7 @@ class PatientServiceMappedOutputTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
@@ -113,8 +111,9 @@ class PatientServiceMappedOutputTest extends TestCase
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance', 100);
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('SoftwareResult', 255)->nullable();
             $table->string('VisualResult', 255)->nullable();
             $table->dateTime('CreatedAt')->nullable();
@@ -175,9 +174,6 @@ class PatientServiceMappedOutputTest extends TestCase
 
     public function test_patient_service_methods_return_patient_header_and_patient_test_mapped_models(): void
     {
-        $amp = Drug::where('code', 'AMP')->firstOrFail();
-        $thc = Drug::where('code', 'THC')->firstOrFail();
-
         $header = PatientHeader::create([
             'PatientId' => 'P-HIS-100',
             'DonorId' => 'D-HIS-100',
@@ -193,22 +189,25 @@ class PatientServiceMappedOutputTest extends TestCase
 
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => $amp->id,
             'Substance' => 'AMP',
+            'DrugName' => 'Amphetamine',
+            'CutOff' => 1000,
             'SoftwareResult' => '(-)Negative',
             'VisualResult' => '(-)Negative',
         ]);
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => $thc->id,
             'Substance' => 'THC',
+            'DrugName' => 'Cannabinoid',
+            'CutOff' => 50,
             'SoftwareResult' => '(+)Positive',
             'VisualResult' => '(+)Positive',
         ]);
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => null,
             'Substance' => 'FEN',
+            'DrugName' => null,
+            'CutOff' => null,
             'SoftwareResult' => '(-)Negative',
             'VisualResult' => '(-)Negative',
         ]);
@@ -245,15 +244,16 @@ class PatientServiceMappedOutputTest extends TestCase
         $this->assertObjectNotHasProperty('tests', $byId);
         $this->assertNull($service->getPatientById(999999));
 
-        // 3. getPatientTests() with query count check (2 queries: PatientTests + drugs)
+        // 3. getPatientTests() with query count check (1 query: PatientTests only, zero drugs query)
         DB::flushQueryLog();
         DB::enableQueryLog();
         $tests = $service->getPatientTests($header->Id);
         $testQueries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $this->assertCount(2, $testQueries, 'getPatientTests must execute exactly 2 queries (PatientTests + eager drugs).');
+        $this->assertCount(1, $testQueries, 'getPatientTests must execute exactly 1 query (PatientTests only, zero drugs lookup).');
         $this->assertCount(3, $tests);
+        $this->assertArrayNotHasKey('drugId', $tests[0]);
         $this->assertSame('AMP', $tests[0]['drugCode']);
         $this->assertSame('Amphetamine', $tests[0]['drugName']);
         $this->assertSame(1000, $tests[0]['cutOff']);
@@ -264,7 +264,11 @@ class PatientServiceMappedOutputTest extends TestCase
 
     public function test_get_pending_patients_avoids_n_plus_one_queries(): void
     {
-        $drugs = Drug::orderBy('id')->get();
+        $sampleDrugs = [
+            ['code' => 'AMP', 'name' => 'Amphetamine', 'cut_off' => 1000],
+            ['code' => 'THC', 'name' => 'Cannabinoid', 'cut_off' => 50],
+            ['code' => 'COC', 'name' => 'Cocaine', 'cut_off' => 300],
+        ];
         $service = app(PatientService::class);
 
         $h1 = PatientHeader::create([
@@ -274,11 +278,12 @@ class PatientServiceMappedOutputTest extends TestCase
             'Status' => 'Imported',
             'IngestionSource' => 'excel',
         ]);
-        foreach ($drugs->take(2) as $drug) {
+        foreach (array_slice($sampleDrugs, 0, 2) as $drug) {
             PatientTest::create([
                 'PatientHeaderId' => $h1->Id,
-                'DrugId' => $drug->id,
-                'Substance' => $drug->code,
+                'Substance' => $drug['code'],
+                'DrugName' => $drug['name'],
+                'CutOff' => $drug['cut_off'],
                 'SoftwareResult' => '(-)Negative',
                 'VisualResult' => '(-)Negative',
             ]);
@@ -298,11 +303,12 @@ class PatientServiceMappedOutputTest extends TestCase
                 'Status' => 'FailedToSend',
                 'IngestionSource' => 'pdf',
             ]);
-            foreach ($drugs as $drug) {
+            foreach ($sampleDrugs as $drug) {
                 PatientTest::create([
                     'PatientHeaderId' => $h->Id,
-                    'DrugId' => $drug->id,
-                    'Substance' => $drug->code,
+                    'Substance' => $drug['code'],
+                    'DrugName' => $drug['name'],
+                    'CutOff' => $drug['cut_off'],
                     'SoftwareResult' => '(-)Negative',
                     'VisualResult' => '(-)Negative',
                 ]);
@@ -321,8 +327,6 @@ class PatientServiceMappedOutputTest extends TestCase
 
     public function test_his_endpoints_return_mapped_patient_and_test_models(): void
     {
-        $coc = Drug::where('code', 'COC')->firstOrFail();
-
         $header = PatientHeader::create([
             'PatientId' => 'P-API-777',
             'DeviceId' => $this->device->id,
@@ -333,8 +337,9 @@ class PatientServiceMappedOutputTest extends TestCase
 
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => $coc->id,
             'Substance' => 'COC',
+            'DrugName' => 'Cocaine',
+            'CutOff' => 300,
             'SoftwareResult' => '(-)Negative',
             'VisualResult' => '(-)Negative',
         ]);
@@ -367,8 +372,6 @@ class PatientServiceMappedOutputTest extends TestCase
 
     public function test_hl7_service_and_his_dispatch_remain_fully_compatible_with_mapped_and_legacy_shapes(): void
     {
-        $bup = Drug::where('code', 'BUP')->firstOrFail();
-
         $header = PatientHeader::create([
             'PatientId' => 'P-HL7-555',
             'DeviceId' => $this->device->id,
@@ -379,16 +382,18 @@ class PatientServiceMappedOutputTest extends TestCase
 
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => $bup->id,
             'Substance' => 'BUP',
+            'DrugName' => 'Buprenorphine',
+            'CutOff' => 5,
             'SoftwareResult' => '(-)Negative',
             'VisualResult' => '(-)Negative',
         ]);
 
         PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => null,
             'Substance' => 'FEN',
+            'DrugName' => null,
+            'CutOff' => null,
             'SoftwareResult' => '(+)Positive',
             'VisualResult' => '(+)Positive',
         ]);

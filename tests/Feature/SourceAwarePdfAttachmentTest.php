@@ -163,14 +163,15 @@ class SourceAwarePdfAttachmentTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('Substance');
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
@@ -276,6 +277,12 @@ class SourceAwarePdfAttachmentTest extends TestCase
             'user_id' => $this->employee2->id,
             'assigned_at' => Carbon::now()->subDay(),
             'is_active' => true,
+        ]);
+
+        DB::table('drugs')->insert([
+            ['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50, 'created_at' => now(), 'updated_at' => now()],
+            ['name' => 'Methamphetamine', 'code' => 'MET', 'cut_off' => 1000, 'created_at' => now(), 'updated_at' => now()],
+            ['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000, 'created_at' => now(), 'updated_at' => now()],
         ]);
     }
 

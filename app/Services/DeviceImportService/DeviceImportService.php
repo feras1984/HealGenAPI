@@ -4,7 +4,10 @@ namespace App\Services\DeviceImportService;
 
 use App\Enums\IngestionSourceEnum;
 use App\Events\Test\TestImportedEvent;
+use App\Exceptions\DrugConfigurationIntegrityException;
+use App\Exceptions\UnknownDrugCodeException;
 use App\Models\PatientHeader;
+use App\Services\DrugService\DrugConfigurationService;
 use App\Services\PatientService\TestAttachmentStorageService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -16,11 +19,14 @@ use Throwable;
 class DeviceImportService
 {
     private TestAttachmentStorageService $attachmentStorageService;
+    private DrugConfigurationService $drugConfigurationService;
 
     public function __construct(
-        ?TestAttachmentStorageService $attachmentStorageService = null
+        ?TestAttachmentStorageService $attachmentStorageService = null,
+        ?DrugConfigurationService $drugConfigurationService = null
     ) {
         $this->attachmentStorageService = $attachmentStorageService ?? new TestAttachmentStorageService();
+        $this->drugConfigurationService = $drugConfigurationService ?? new DrugConfigurationService();
     }
 
     public function import(
@@ -54,7 +60,6 @@ class DeviceImportService
         }
 
         $storedPdfPath = null;
-        $unmatchedDrugCount = 0;
 
         try {
             // Fast duplicate check before any DB write or disk I/O.
@@ -73,8 +78,7 @@ class DeviceImportService
                 $fileHash,
                 $reportPdf,
                 $ingestionSource,
-                &$storedPdfPath,
-                &$unmatchedDrugCount
+                &$storedPdfPath
             ) {
                 // Recheck inside the transaction.
                 $existing = $this->findByFileHash($fileHash);
@@ -86,6 +90,13 @@ class DeviceImportService
                 $attemptPdfPath = null;
 
                 try {
+                    // Resolve & validate all drug codes from dbo.drugs BEFORE writing PatientHeader, PatientTests, or PDF.
+                    $rawCodes = array_map(
+                        static fn (array $test): string => (string) ($test['substance'] ?? ''),
+                        $payload['tests']
+                    );
+                    $resolvedDrugs = $this->drugConfigurationService->resolveSnapshotsForCodes($rawCodes);
+
                     $now = now();
                     $patient = $payload['patient'];
                     $status = 'Imported';
@@ -142,22 +153,17 @@ class DeviceImportService
                             'UpdatedAt' => $now,
                         ], 'Id');
 
-                    $drugIdByCode = $this->resolveDrugIdsByCode($payload['tests']);
-                    $attemptUnmatchedCount = 0;
                     $tests = [];
 
                     foreach ($payload['tests'] as $test) {
-                        $normalizedCode = strtoupper(trim((string) ($test['substance'] ?? '')));
-                        $drugId = $normalizedCode !== '' ? ($drugIdByCode[$normalizedCode] ?? null) : null;
-
-                        if ($drugId === null) {
-                            $attemptUnmatchedCount++;
-                        }
+                        $normalizedCode = $this->drugConfigurationService->normalizeCode((string) ($test['substance'] ?? ''));
+                        $snapshot = $resolvedDrugs[$normalizedCode];
 
                         $tests[] = [
                             'PatientHeaderId' => $patientHeaderId,
-                            'DrugId' => $drugId,
-                            'Substance' => $test['substance'],
+                            'Substance' => trim((string) $test['substance']),
+                            'DrugName' => $snapshot['name'],
+                            'CutOff' => $snapshot['cut_off'],
                             'SoftwareResult' => $test['software_result'] ?? null,
                             'VisualResult' => $test['visual_result'] ?? null,
                             'CreatedAt' => $now,
@@ -166,7 +172,6 @@ class DeviceImportService
                     }
 
                     DB::table('PatientTests')->insert($tests);
-                    $unmatchedDrugCount = $attemptUnmatchedCount;
 
                     if ($reportPdf !== null) {
                         $this->attachmentStorageService->storePdfForImportedPatient(
@@ -217,18 +222,6 @@ class DeviceImportService
                 ]
             );
 
-            if ($unmatchedDrugCount > 0) {
-                Log::channel('device')->warning(
-                    'Device import contained unmatched drug rows.',
-                    [
-                        'event' => 'unmatched_drug_codes',
-                        'patient_header_id' => $result['patient_header_id'],
-                        'ingestion_source' => $ingestionSource->value,
-                        'unmatched_drug_count' => $unmatchedDrugCount,
-                    ]
-                );
-            }
-
             try {
                 $importedHeader = PatientHeader::find($result['patient_header_id']);
                 if ($importedHeader) {
@@ -241,6 +234,40 @@ class DeviceImportService
             }
 
             return $result;
+
+        } catch (UnknownDrugCodeException $exception) {
+            if ($storedPdfPath !== null) {
+                $this->attachmentStorageService->deleteStoredPath($storedPdfPath);
+                $storedPdfPath = null;
+            }
+
+            Log::channel('device')->warning(
+                'Device import rejected due to unconfigured drug code(s).',
+                [
+                    'event' => 'unknown_drug_codes',
+                    'ingestion_source' => $ingestionSource->value,
+                    'unknown_drug_codes' => $exception->getUnknownCodes(),
+                ]
+            );
+
+            throw $exception;
+
+        } catch (DrugConfigurationIntegrityException $exception) {
+            if ($storedPdfPath !== null) {
+                $this->attachmentStorageService->deleteStoredPath($storedPdfPath);
+                $storedPdfPath = null;
+            }
+
+            Log::channel('device')->error(
+                'Device import aborted due to drug configuration integrity error.',
+                [
+                    'event' => 'drug_configuration_integrity_error',
+                    'ingestion_source' => $ingestionSource->value,
+                    'duplicate_drug_codes' => $exception->getDuplicateCodes(),
+                ]
+            );
+
+            throw $exception;
 
         } catch (QueryException $exception) {
             if ($storedPdfPath !== null) {
@@ -300,42 +327,6 @@ class DeviceImportService
 
             throw $exception;
         }
-    }
-
-    /**
-     * Resolve Drug IDs in a single indexed query for all distinct substance codes in a payload.
-     *
-     * @param array<int, array<string, mixed>> $payloadTests
-     * @return array<string, int>
-     */
-    private function resolveDrugIdsByCode(array $payloadTests): array
-    {
-        $normalizedCodes = [];
-
-        foreach ($payloadTests as $test) {
-            $normalized = strtoupper(trim((string) ($test['substance'] ?? '')));
-            if ($normalized !== '') {
-                $normalizedCodes[$normalized] = $normalized;
-            }
-        }
-
-        if ($normalizedCodes === []) {
-            return [];
-        }
-
-        $drugs = DB::table('drugs')
-            ->whereIn('code', array_values($normalizedCodes))
-            ->get(['id', 'code']);
-
-        $map = [];
-        foreach ($drugs as $drug) {
-            $code = strtoupper(trim((string) $drug->code));
-            if ($code !== '') {
-                $map[$code] = (int) $drug->id;
-            }
-        }
-
-        return $map;
     }
 
     private function findByFileHash(string $fileHash): ?object
