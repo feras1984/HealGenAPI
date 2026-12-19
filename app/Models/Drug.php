@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Drug extends Model
 {
@@ -19,8 +18,8 @@ class Drug extends Model
         'cut_off' => 'integer',
     ];
 
-    public function patientTests(): HasMany
+    public static function normalizeCode(string $code): string
     {
-        return $this->hasMany(PatientTest::class, 'DrugId', 'id');
+        return strtoupper(trim($code));
     }
 }

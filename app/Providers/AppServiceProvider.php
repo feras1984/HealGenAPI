@@ -134,6 +134,14 @@ class AppServiceProvider extends ServiceProvider
             return new \App\Services\DrugStatisticsService\DrugStatisticsService();
         });
 
+        $this->app->singleton(\App\Services\DrugService\DrugConfigurationService::class, function () {
+            return new \App\Services\DrugService\DrugConfigurationService();
+        });
+
+        $this->app->singleton(\App\Services\PatientService\PatientTestDrugSnapshotBackfillService::class, function () {
+            return new \App\Services\PatientService\PatientTestDrugSnapshotBackfillService();
+        });
+
         $this->app->singleton(\App\Services\PatientService\PatientAccessAuthorizer::class, function () {
             return new \App\Services\PatientService\PatientAccessAuthorizer();
         });

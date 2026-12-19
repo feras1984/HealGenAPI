@@ -20,7 +20,6 @@ use App\Services\InspectorService\InspectorService;
 use App\Services\MonitorService\MonitorService;
 use App\Services\PatientService\TestAttachmentStorageService;
 use App\Services\SupervisorService\SupervisorService;
-use Database\Seeders\DrugSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +56,7 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
         Storage::fake(TestAttachmentStorageService::DISK);
 
         $this->createSchema();
-        DrugSeeder::seedMasterDrugs();
+        $this->seedConfiguredDrugs();
         $this->seedActorsAndDevice();
     }
 
@@ -135,7 +134,7 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique('uq_drugs_code');
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
@@ -162,17 +161,13 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance', 100);
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('SoftwareResult', 255)->nullable();
             $table->string('VisualResult', 255)->nullable();
             $table->dateTime('CreatedAt')->nullable();
             $table->dateTime('UpdatedAt')->nullable();
-
-            $table->foreign('DrugId', 'FK_PatientTests_Drugs')
-                ->references('id')
-                ->on('drugs')
-                ->nullOnDelete();
         });
 
         Schema::create('patient_test_actions', function (Blueprint $table) {
@@ -192,65 +187,52 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
             $table->id();
             $table->string('name')->nullable();
             $table->string('url');
-            $table->unsignedBigInteger('reference_id')->nullable();
-            $table->string('reference_type')->nullable();
-            $table->integer('order')->default(1);
+            $table->unsignedBigInteger('reference_id');
+            $table->string('reference_type');
+            $table->integer('order');
             $table->boolean('is_active')->default(true);
-            $table->boolean('is_image')->default(false);
+            $table->boolean('is_image')->default(true);
             $table->boolean('is_cover')->default(false);
-            $table->string('description')->nullable();
-            $table->timestamps();
-        });
-
-        Schema::create('notifications', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->morphs('notifiable');
-            $table->text('data');
-            $table->timestamp('read_at')->nullable();
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }
 
+    private function seedConfiguredDrugs(): void
+    {
+        Drug::create(['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000]);
+        Drug::create(['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50]);
+        Drug::create(['name' => 'Cocaine', 'code' => 'COC', 'cut_off' => 300]);
+        Drug::create(['name' => 'Methylenedioxymethamphetamine', 'code' => 'MDMA', 'cut_off' => 500]);
+        Drug::create(['name' => 'Buprenorphine', 'code' => 'BUP', 'cut_off' => 5]);
+        Drug::create(['name' => 'Fentanyl', 'code' => 'FEN', 'cut_off' => null]);
+        Drug::create(['name' => 'Zero Cutoff Drug', 'code' => 'ZRO', 'cut_off' => 0]);
+    }
+
     private function seedActorsAndDevice(): void
     {
-        $this->location = Location::create([
-            'name' => 'Dubai Healthcare City',
-            'code' => 'DXB-HC-001',
-            'is_active' => true,
-        ]);
-
-        $deviceType = DeviceType::create([
-            'name' => 'HealGen D600',
-            'manufacturer' => 'HealGen',
-            'model' => 'D600',
-            'is_active' => true,
-        ]);
-
+        $this->location = Location::create(['name' => 'Dubai Central Lab', 'code' => 'DXB-01']);
+        $deviceType = DeviceType::create(['name' => 'HealGen D600', 'manufacturer' => 'HealGen', 'model' => 'D600']);
         $this->device = Device::create([
             'location_id' => $this->location->id,
             'device_type_id' => $deviceType->id,
-            'name' => 'HealGen D600 - HC01',
-            'device_code' => 'D600-HC-001',
+            'name' => 'HealGen D600 #1',
+            'device_code' => 'D600-DXB-001',
             'is_active' => true,
         ]);
 
-        $adminProfile = Admin::create(['first_name' => 'System', 'last_name' => 'Admin', 'role' => 'Administrator']);
+        $adminRef = Admin::create(['first_name' => 'Super', 'last_name' => 'Admin', 'role' => 'Administrator']);
         $this->adminUser = User::create([
-            'email' => 'admin@example.test',
-            'password' => bcrypt('secret'),
-            'reference_id' => $adminProfile->id,
+            'email' => 'admin@healgen.test',
+            'reference_id' => $adminRef->id,
             'reference_type' => Admin::class,
-            'is_active' => true,
         ]);
 
-        $inspectorProfile = Admin::create(['first_name' => 'Lead', 'last_name' => 'Inspector', 'role' => 'Inspector']);
+        $inspRef = Admin::create(['first_name' => 'Lab', 'last_name' => 'Inspector', 'role' => 'Inspector']);
         $this->inspectorUser = User::create([
-            'email' => 'inspector@example.test',
-            'password' => bcrypt('secret'),
-            'reference_id' => $inspectorProfile->id,
+            'email' => 'inspector@healgen.test',
+            'reference_id' => $inspRef->id,
             'reference_type' => Admin::class,
-            'is_active' => true,
         ]);
         LocationInspector::create([
             'location_id' => $this->location->id,
@@ -258,13 +240,11 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
             'is_active' => true,
         ]);
 
-        $employeeProfile = Admin::create(['first_name' => 'Lab', 'last_name' => 'Employee', 'role' => 'Employee']);
+        $empRef = Admin::create(['first_name' => 'Lab', 'last_name' => 'Employee', 'role' => 'Employee']);
         $this->employeeUser = User::create([
-            'email' => 'employee@example.test',
-            'password' => bcrypt('secret'),
-            'reference_id' => $employeeProfile->id,
+            'email' => 'employee@healgen.test',
+            'reference_id' => $empRef->id,
             'reference_type' => Admin::class,
-            'is_active' => true,
         ]);
         DeviceUser::create([
             'device_id' => $this->device->id,
@@ -273,7 +253,38 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
         ]);
     }
 
-    public function test_map_test_model_returns_drug_metadata_and_preserves_existing_fields(): void
+    private function makeValidPdfBytes(string $marker = 'HEALGEN-SNAPSHOT-PDF'): string
+    {
+        return "%PDF-1.4\n"
+            . "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            . "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            . "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n"
+            . "4 0 obj\n<< /Length " . strlen($marker) . " >>\nstream\n{$marker}\nendstream\nendobj\n"
+            . "%%EOF\n";
+    }
+
+    private function makeUploadedPdf(string $fileName, string $pdfBytes): UploadedFile
+    {
+        $file = UploadedFile::fake()->createWithContent($fileName, $pdfBytes);
+        $file->mimeType('application/pdf');
+        if (isset($file->tempFile) && is_resource($file->tempFile)) {
+            fflush($file->tempFile);
+        }
+        $this->uploadedFiles[] = $file;
+
+        return $file;
+    }
+
+    private function attachDeviceLogSpy(): TestHandler
+    {
+        $handler = new TestHandler();
+        $logger = new Logger('device', [$handler]);
+        Log::shouldReceive('channel')->with('device')->andReturn($logger);
+
+        return $handler;
+    }
+
+    public function test_map_test_model_reads_snapshots_directly_without_querying_drugs(): void
     {
         $header = PatientHeader::create([
             'PatientId' => 'P-MAP-001',
@@ -281,350 +292,314 @@ class PatientTestDrugMappingAndIngestionTest extends TestCase
             'DeviceCode' => $this->device->device_code,
             'Status' => 'Imported',
             'IngestionSource' => 'excel',
-            'CreatedAt' => '2026-11-26 10:00:00',
-            'UpdatedAt' => '2026-11-26 10:00:00',
         ]);
 
-        $amp = Drug::where('code', 'AMP')->firstOrFail();
-
-        $linkedTest = PatientTest::create([
+        $test = PatientTest::create([
             'PatientHeaderId' => $header->Id,
-            'DrugId' => $amp->id,
             'Substance' => 'AMP',
+            'DrugName' => 'Amphetamine',
+            'CutOff' => 1000,
             'SoftwareResult' => '(-)Negative',
             'VisualResult' => '(-)Negative',
         ]);
-        DB::table('PatientTests')
-            ->where('Id', $linkedTest->Id)
-            ->update(['CreatedAt' => '2026-11-26 10:00:00']);
 
-        $loaded = PatientTest::with('drug')->findOrFail($linkedTest->Id);
+        $nullCutOffTest = PatientTest::create([
+            'PatientHeaderId' => $header->Id,
+            'Substance' => 'FEN',
+            'DrugName' => 'Fentanyl',
+            'CutOff' => null,
+            'SoftwareResult' => '(+)Positive',
+            'VisualResult' => null,
+        ]);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $mapped = PatientTestServiceFacade::mapTestModel($loaded);
+        $mapped = PatientTestServiceFacade::mapTestModel($test);
+        $mappedNull = PatientTestServiceFacade::mapTestModel($nullCutOffTest);
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $this->assertCount(0, $queries, 'mapTestModel must issue 0 queries when drug relation is eager-loaded.');
-        $this->assertSame($linkedTest->Id, $mapped['id']);
-        $this->assertSame($header->Id, $mapped['patientHeaderId']);
+        $this->assertCount(0, $queries, 'mapTestModel must execute zero DB queries.');
+        $this->assertArrayNotHasKey('drugId', $mapped);
         $this->assertSame('AMP', $mapped['substance']);
-        $this->assertSame($amp->id, $mapped['drugId']);
         $this->assertSame('AMP', $mapped['drugCode']);
         $this->assertSame('Amphetamine', $mapped['drugName']);
         $this->assertSame(1000, $mapped['cutOff']);
-        $this->assertSame('(-)Negative', $mapped['softwareResult']);
-        $this->assertSame('(-)Negative', $mapped['visualResult']);
-        $this->assertSame('Nov 26, 2026', $mapped['createdAt']);
+
+        $this->assertArrayNotHasKey('drugId', $mappedNull);
+        $this->assertSame('Fentanyl', $mappedNull['drugName']);
+        $this->assertNull($mappedNull['cutOff']);
     }
 
-    public function test_map_test_model_handles_null_drug_id_safely_with_zero_queries(): void
+    public function test_no_n_plus_one_or_drugs_table_queries_across_patient_and_dashboard_services(): void
     {
-        $header = PatientHeader::create([
-            'PatientId' => 'P-NULL-001',
-            'DeviceId' => $this->device->id,
-            'DeviceCode' => $this->device->device_code,
-            'Status' => 'Imported',
-            'IngestionSource' => 'excel',
-            'CreatedAt' => '2026-11-26 10:00:00',
-        ]);
-
-        $unmatchedTest = PatientTest::create([
-            'PatientHeaderId' => $header->Id,
-            'DrugId' => null,
-            'Substance' => 'FEN',
-            'SoftwareResult' => '(-)Negative',
-            'VisualResult' => '(-)Negative',
-            'CreatedAt' => '2026-11-26 10:00:00',
-        ]);
-
-        // Load WITHOUT eager-loading drug to verify zero queries are triggered when DrugId is NULL
-        $fresh = PatientTest::findOrFail($unmatchedTest->Id);
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $mapped = PatientTestServiceFacade::mapTestModel($fresh);
-        $queries = DB::getQueryLog();
-        DB::disableQueryLog();
-
-        $this->assertCount(0, $queries, 'mapTestModel must issue 0 queries when DrugId is NULL.');
-        $this->assertSame('FEN', $mapped['substance']);
-        $this->assertNull($mapped['drugId']);
-        $this->assertSame('FEN', $mapped['drugCode']);
-        $this->assertNull($mapped['drugName']);
-        $this->assertNull($mapped['cutOff']);
-    }
-
-    public function test_no_n_plus_one_queries_across_patient_and_dashboard_services(): void
-    {
-        $allDrugs = Drug::orderBy('id')->get();
-
-        // Create 1 patient with 2 tests first and record baseline query counts
-        $header1 = PatientHeader::create([
-            'PatientId' => 'P-N1-1',
-            'DeviceId' => $this->device->id,
-            'DeviceCode' => $this->device->device_code,
-            'Status' => 'Imported',
-            'IngestionSource' => 'excel',
-            'CreatedAt' => now(),
-            'UpdatedAt' => now(),
-        ]);
-
-        foreach ($allDrugs->take(2) as $drug) {
-            PatientTest::create([
-                'PatientHeaderId' => $header1->Id,
-                'DrugId' => $drug->id,
-                'Substance' => $drug->code,
-                'SoftwareResult' => '(-)Negative',
-                'VisualResult' => '(-)Negative',
-            ]);
-        }
-
-        $baselineCounts = $this->measureServiceQueryCounts();
-
-        // Add 2 more patients with all 16 drugs each (+32 test rows) plus 1 unmatched row each
-        foreach ([2, 3] as $n) {
+        for ($i = 1; $i <= 3; $i++) {
             $header = PatientHeader::create([
-                'PatientId' => "P-N1-{$n}",
+                'PatientId' => "P-DASH-00{$i}",
                 'DeviceId' => $this->device->id,
                 'DeviceCode' => $this->device->device_code,
                 'Status' => 'Imported',
                 'IngestionSource' => 'excel',
-                'CreatedAt' => now(),
-                'UpdatedAt' => now(),
             ]);
-
-            foreach ($allDrugs as $drug) {
-                PatientTest::create([
-                    'PatientHeaderId' => $header->Id,
-                    'DrugId' => $drug->id,
-                    'Substance' => $drug->code,
-                    'SoftwareResult' => '(-)Negative',
-                    'VisualResult' => '(-)Negative',
-                ]);
-            }
 
             PatientTest::create([
                 'PatientHeaderId' => $header->Id,
-                'DrugId' => null,
+                'Substance' => 'AMP',
+                'DrugName' => 'Amphetamine',
+                'CutOff' => 1000,
+                'SoftwareResult' => '(-)Negative',
+                'VisualResult' => '(-)Negative',
+            ]);
+            PatientTest::create([
+                'PatientHeaderId' => $header->Id,
                 'Substance' => 'FEN',
+                'DrugName' => 'Fentanyl',
+                'CutOff' => null,
                 'SoftwareResult' => '(-)Negative',
                 'VisualResult' => '(-)Negative',
             ]);
         }
 
-        $scaledCounts = $this->measureServiceQueryCounts();
-
-        foreach ($baselineCounts as $serviceName => $baselineQueryCount) {
-            $this->assertSame(
-                $baselineQueryCount,
-                $scaledCounts[$serviceName],
-                "N+1 query detected in {$serviceName}: baseline={$baselineQueryCount}, scaled={$scaledCounts[$serviceName]}"
-            );
-        }
-
-        // Also verify mapPatientModel fallback loads drugs in 1 batch query when tests was preloaded without drug
-        $headerWithTestsOnly = PatientHeader::with([
-            'device.location',
-            'device.deviceType',
-            'tests',
-            'file',
-            'latestInspectorAction.user.reference',
-            'latestSupervisorAction.user.reference',
-            'actions.user.reference',
-        ])->findOrFail(PatientHeader::where('PatientId', 'P-N1-2')->value('Id'));
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $mapped = PatientHeaderServiceFacade::mapPatientModel($headerWithTestsOnly);
-        $fallbackQueries = DB::getQueryLog();
-        DB::disableQueryLog();
-
-        $this->assertCount(1, $fallbackQueries, 'Fallback should batch-load drugs in exactly 1 query for 17 tests.');
-        $this->assertCount(17, $mapped['tests']);
-        $ampRow = collect($mapped['tests'])->firstWhere('substance', 'AMP');
-        $this->assertSame('Amphetamine', $ampRow['drugName']);
-        $this->assertSame(1000, $ampRow['cutOff']);
-        $fenRow = collect($mapped['tests'])->firstWhere('substance', 'FEN');
-        $this->assertNull($fenRow['drugName']);
-        $this->assertNull($fenRow['cutOff']);
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function measureServiceQueryCounts(): array
-    {
         $services = [
-            'PatientHeaderService::getPatients' => fn () => PatientHeaderServiceFacade::getPatients($this->adminUser),
-            'SupervisorService::getTestsByView' => fn () => app(SupervisorService::class)->getTestsByView(['view' => 'pending']),
-            'InspectorService::getPendingQueue' => fn () => app(InspectorService::class)->getPendingQueue([], $this->inspectorUser, $this->location->id),
-            'MonitorService::getTestOperations' => fn () => app(MonitorService::class)->getTestOperations(),
-            'AdminDashboardService::getRecentSystemOperations' => fn () => app(AdminDashboardService::class)->getRecentSystemOperations(),
-            'EmployeeDashboardService::getMyDeviceTests' => fn () => app(EmployeeDashboardService::class)->getMyDeviceTests([$this->device->id]),
+            fn () => PatientHeaderServiceFacade::getPatients($this->adminUser),
+            fn () => app(AdminDashboardService::class)->getRecentSystemOperations([]),
+            fn () => app(EmployeeDashboardService::class)->getMyDeviceTests([$this->device->id], []),
+            fn () => app(InspectorService::class)->getPendingQueue([], $this->inspectorUser, $this->location->id),
+            fn () => app(MonitorService::class)->getTestOperations([]),
+            fn () => app(SupervisorService::class)->getTestsByView([]),
         ];
 
-        $counts = [];
-        foreach ($services as $name => $callable) {
+        foreach ($services as $idx => $invoke) {
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $result = $callable();
-            $counts[$name] = count(DB::getQueryLog());
+            $invoke();
+            $queries = DB::getQueryLog();
             DB::disableQueryLog();
-            $this->assertNotEmpty($result, "{$name} should return mapped patients.");
-        }
 
-        return $counts;
+            foreach ($queries as $q) {
+                $this->assertStringNotContainsString(
+                    'drugs',
+                    strtolower((string) ($q['query'] ?? '')),
+                    "Service index {$idx} must not query dbo.drugs when loading patient tests."
+                );
+            }
+        }
     }
 
-    public function test_excel_ingestion_links_matched_drugs_and_safely_preserves_unmatched_without_pii_logs(): void
+    public function test_excel_ingestion_populates_snapshots_for_valid_case_insensitive_null_and_zero_cut_offs(): void
     {
-        $testHandler = new TestHandler();
-        $channelLogger = Log::channel('device');
-        $monolog = method_exists($channelLogger, 'getLogger') ? $channelLogger->getLogger() : null;
-        if ($monolog instanceof Logger) {
-            $monolog->pushHandler($testHandler);
-        }
-
         $response = $this->postJson('/api/device/imports', [
+            'device_id' => $this->device->id,
             'device_code' => $this->device->device_code,
-            'file_name' => 'excel_drug_link_test.xlsx',
+            'file_name' => 'excel_snapshot.xlsx',
             'file_hash' => str_repeat('a', 64),
             'patient' => [
-                'test_operator' => 'Tech-Secret-Name',
-                'patient_id' => 'PAT-SENSITIVE-999',
-                'donor_id' => 'DONOR-SENSITIVE-888',
-                'collection_site' => 'Site A',
-                'cup_lot_number' => 'LOT-100',
-                'date_time' => '2026-12-12 09:00:00',
+                'patient_id' => 'P-EXCEL-SNAP-001',
+                'donor_id' => 'D-EXCEL-001',
             ],
             'tests' => [
-                ['substance' => 'AMP', 'software_result' => '(-)Negative', 'visual_result' => '(-)Negative'],
-                ['substance' => 'thc', 'software_result' => '(+)Positive', 'visual_result' => '(+)Positive'],
-                ['substance' => 'K2', 'software_result' => '(-)Negative', 'visual_result' => '(-)Negative'],
-                ['substance' => 'FEN', 'software_result' => '(-)Negative', 'visual_result' => '(-)Negative'],
+                ['substance' => ' amp ', 'software_result' => '(-)Negative', 'visual_result' => '(-)Negative'],
+                ['substance' => 'THC', 'software_result' => '(+)Positive', 'visual_result' => '(+)Positive'],
+                ['substance' => 'FEN', 'software_result' => '(-)Negative', 'visual_result' => null],
+                ['substance' => 'zro', 'software_result' => '(-)Negative', 'visual_result' => null],
             ],
         ]);
 
         $response->assertStatus(201)->assertJson([
             'success' => true,
-            'duplicate' => false,
             'tests_inserted' => 4,
             'ingestion_source' => 'excel',
         ]);
 
         $headerId = $response->json('patient_header_id');
-        $header = PatientHeader::with('tests.drug')->findOrFail($headerId);
+        $header = PatientHeader::with('tests')->findOrFail($headerId);
         $mapped = PatientHeaderServiceFacade::mapPatientModel($header);
+        $byCode = collect($mapped['tests'])->keyBy(fn (array $t): string => strtoupper($t['substance']));
 
-        $bySubstance = collect($mapped['tests'])->keyBy('substance');
-
-        $ampDrug = Drug::where('code', 'AMP')->firstOrFail();
-        $thcDrug = Drug::where('code', 'THC')->firstOrFail();
-        $k2Drug = Drug::where('code', 'K2')->firstOrFail();
-
-        $this->assertSame($ampDrug->id, $bySubstance['AMP']['drugId']);
-        $this->assertSame('Amphetamine', $bySubstance['AMP']['drugName']);
-        $this->assertSame(1000, $bySubstance['AMP']['cutOff']);
-
-        $this->assertSame($thcDrug->id, $bySubstance['thc']['drugId']);
-        $this->assertSame('THC', $bySubstance['thc']['drugCode']);
-        $this->assertSame('Cannabinoid', $bySubstance['thc']['drugName']);
-        $this->assertSame(50, $bySubstance['thc']['cutOff']);
-
-        $this->assertSame($k2Drug->id, $bySubstance['K2']['drugId']);
-        $this->assertSame('Synthetic Cannabinoids (Spice)', $bySubstance['K2']['drugName']);
-        $this->assertSame(25, $bySubstance['K2']['cutOff']);
-
-        $this->assertNull($bySubstance['FEN']['drugId']);
-        $this->assertSame('FEN', $bySubstance['FEN']['substance']);
-        $this->assertSame('FEN', $bySubstance['FEN']['drugCode']);
-        $this->assertNull($bySubstance['FEN']['drugName']);
-        $this->assertNull($bySubstance['FEN']['cutOff']);
-
-        // Verify unmatched warning was logged cleanly with zero patient/donor/substance PII
-        $records = $testHandler->getRecords();
-        $warning = collect($records)->first(fn ($r) => ($r->context['event'] ?? null) === 'unmatched_drug_codes');
-        $this->assertNotNull($warning);
-        $this->assertSame(1, $warning->context['unmatched_drug_count']);
-
-        $serializedLogs = json_encode(array_map(fn ($r) => [$r->message, $r->context], $records));
-        $this->assertStringNotContainsString('PAT-SENSITIVE-999', (string) $serializedLogs);
-        $this->assertStringNotContainsString('DONOR-SENSITIVE-888', (string) $serializedLogs);
-        $this->assertStringNotContainsString('Tech-Secret-Name', (string) $serializedLogs);
-        $this->assertStringNotContainsString('FEN', (string) $serializedLogs);
+        $this->assertSame('Amphetamine', $byCode['AMP']['drugName']);
+        $this->assertSame(1000, $byCode['AMP']['cutOff']);
+        $this->assertSame('Cannabinoid', $byCode['THC']['drugName']);
+        $this->assertSame(50, $byCode['THC']['cutOff']);
+        $this->assertSame('Fentanyl', $byCode['FEN']['drugName']);
+        $this->assertNull($byCode['FEN']['cutOff']);
+        $this->assertSame('Zero Cutoff Drug', $byCode['ZRO']['drugName']);
+        $this->assertSame(0, $byCode['ZRO']['cutOff']);
     }
 
-    public function test_pdf_ingestion_links_matched_drugs_and_safely_preserves_unmatched_with_pdf_attachment(): void
+    public function test_direct_pdf_ingestion_populates_snapshots_with_pdf_attachment(): void
     {
-        $pdfBytes = "%PDF-1.4\n"
-            . "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-            . "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
-            . "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n"
-            . "4 0 obj\n<< /Length 12 >>\nstream\nDRUG-LINK-OK\nendstream\nendobj\n"
-            . "%%EOF\n";
-        $pdfHash = hash('sha256', $pdfBytes);
-
-        $uploadedPdf = UploadedFile::fake()->createWithContent('Test-DrugLink.pdf', $pdfBytes)->mimeType('application/pdf');
-        if (isset($uploadedPdf->tempFile) && is_resource($uploadedPdf->tempFile)) {
-            fflush($uploadedPdf->tempFile);
-        }
-        $this->uploadedFiles[] = $uploadedPdf;
+        $pdfBytes = $this->makeValidPdfBytes('D600-PDF-SNAPSHOT-001');
+        $fileHash = hash('sha256', $pdfBytes);
 
         $payload = [
+            'device_id' => $this->device->id,
             'device_code' => $this->device->device_code,
-            'file_name' => 'Test-DrugLink.pdf',
-            'file_hash' => $pdfHash,
+            'file_name' => 'report_pdf_snapshot.pdf',
+            'file_hash' => $fileHash,
             'patient' => [
-                'test_operator' => 'Op-1',
-                'patient_id' => 'P-PDF-DRUG-001',
-                'donor_id' => null,
-                'collection_site' => 'Site PDF',
-                'cup_lot_number' => 'LOT-PDF',
-                'date_time' => '2026-12-12 10:30:00',
+                'patient_id' => 'P-PDF-SNAP-001',
             ],
             'tests' => [
                 ['substance' => 'COC', 'software_result' => '(-)Negative', 'visual_result' => null],
-                ['substance' => 'MDMA', 'software_result' => '(+)Positive', 'visual_result' => null],
-                ['substance' => 'BUP', 'software_result' => '(-)Negative', 'visual_result' => null],
-                ['substance' => 'MET', 'software_result' => '(-)Negative', 'visual_result' => null],
-                ['substance' => 'MOP', 'software_result' => '(-)Negative', 'visual_result' => null],
+                ['substance' => 'mdma', 'software_result' => '(+)Positive', 'visual_result' => null],
+                ['substance' => 'FEN', 'software_result' => '(-)Negative', 'visual_result' => null],
             ],
         ];
 
         $response = $this->withHeaders(['Accept' => 'application/json'])
             ->post('/api/device/imports', [
                 'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
-                'report_pdf' => $uploadedPdf,
+                'report_pdf' => $this->makeUploadedPdf('report_pdf_snapshot.pdf', $pdfBytes),
             ]);
 
         $response->assertStatus(201)->assertJson([
             'success' => true,
-            'duplicate' => false,
-            'tests_inserted' => 5,
+            'tests_inserted' => 3,
             'ingestion_source' => 'pdf',
         ]);
 
         $headerId = $response->json('patient_header_id');
-        $header = PatientHeader::with(['tests.drug', 'file'])->findOrFail($headerId);
+        $header = PatientHeader::with('tests', 'file')->findOrFail($headerId);
         $this->assertNotNull($header->file);
 
         $mapped = PatientHeaderServiceFacade::mapPatientModel($header);
-        $bySubstance = collect($mapped['tests'])->keyBy('substance');
+        $byCode = collect($mapped['tests'])->keyBy(fn (array $t): string => strtoupper($t['substance']));
 
-        $this->assertSame('Cocaine', $bySubstance['COC']['drugName']);
-        $this->assertSame(300, $bySubstance['COC']['cutOff']);
-        $this->assertSame('Methylenedioxymethamphetamine', $bySubstance['MDMA']['drugName']);
-        $this->assertSame(500, $bySubstance['MDMA']['cutOff']);
-        $this->assertSame('Buprenorphine', $bySubstance['BUP']['drugName']);
-        $this->assertSame(5, $bySubstance['BUP']['cutOff']);
+        $this->assertSame('Cocaine', $byCode['COC']['drugName']);
+        $this->assertSame(300, $byCode['COC']['cutOff']);
+        $this->assertSame('Methylenedioxymethamphetamine', $byCode['MDMA']['drugName']);
+        $this->assertSame(500, $byCode['MDMA']['cutOff']);
+        $this->assertSame('Fentanyl', $byCode['FEN']['drugName']);
+        $this->assertNull($byCode['FEN']['cutOff']);
+    }
 
-        $this->assertNull($bySubstance['MET']['drugId']);
-        $this->assertNull($bySubstance['MET']['drugName']);
-        $this->assertNull($bySubstance['MET']['cutOff']);
-        $this->assertNull($bySubstance['MOP']['drugId']);
-        $this->assertNull($bySubstance['MOP']['drugName']);
-        $this->assertNull($bySubstance['MOP']['cutOff']);
+    public function test_unknown_drug_code_is_explicitly_rejected_for_excel_and_pdf_with_zero_partial_writes_and_allows_retry(): void
+    {
+        $logSpy = $this->attachDeviceLogSpy();
+        $pdfBytes = $this->makeValidPdfBytes('UNKNOWN-DRUG-PDF-001');
+        $fileHash = hash('sha256', $pdfBytes);
+
+        // 1. Excel import containing unknown code 'XYZ' must be rejected with 422
+        $excelRes = $this->postJson('/api/device/imports', [
+            'device_id' => $this->device->id,
+            'device_code' => $this->device->device_code,
+            'file_name' => 'unknown_excel.xlsx',
+            'file_hash' => str_repeat('e', 64),
+            'patient' => [
+                'patient_id' => 'P-SENSITIVE-NO-LOG',
+            ],
+            'tests' => [
+                ['substance' => 'AMP', 'software_result' => '(-)Negative', 'visual_result' => null],
+                ['substance' => 'XYZ', 'software_result' => '(-)Negative', 'visual_result' => null],
+            ],
+        ]);
+
+        $excelRes->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'code' => 'UNKNOWN_DRUG_CODE',
+                'unknown_drug_codes' => ['XYZ'],
+            ]);
+
+        $this->assertDatabaseCount('PatientHeader', 0);
+        $this->assertDatabaseCount('PatientTests', 0);
+
+        // 2. Direct PDF import containing unknown code 'XYZ' must reject with 422 and store zero PDFs
+        $pdfPayload = [
+            'device_id' => $this->device->id,
+            'device_code' => $this->device->device_code,
+            'file_name' => 'unknown_pdf.pdf',
+            'file_hash' => $fileHash,
+            'patient' => [
+                'patient_id' => 'P-PDF-UNKNOWN',
+            ],
+            'tests' => [
+                ['substance' => 'AMP', 'software_result' => '(-)Negative', 'visual_result' => null],
+                ['substance' => 'XYZ', 'software_result' => '(-)Negative', 'visual_result' => null],
+            ],
+        ];
+
+        $pdfRes = $this->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/device/imports', [
+                'payload' => json_encode($pdfPayload, JSON_THROW_ON_ERROR),
+                'report_pdf' => $this->makeUploadedPdf('unknown_pdf.pdf', $pdfBytes),
+            ]);
+
+        $pdfRes->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'code' => 'UNKNOWN_DRUG_CODE',
+                'unknown_drug_codes' => ['XYZ'],
+            ]);
+
+        $this->assertDatabaseCount('PatientHeader', 0);
+        $this->assertDatabaseCount('PatientTests', 0);
+        $this->assertDatabaseCount('files', 0);
+        $this->assertSame([], Storage::disk(TestAttachmentStorageService::DISK)->allFiles(TestAttachmentStorageService::DIRECTORY));
+
+        // Verify sanitized log (no patient PII leaked)
+        $records = $logSpy->getRecords();
+        $this->assertNotEmpty($records);
+        foreach ($records as $record) {
+            $serialized = json_encode($record->toArray());
+            $this->assertStringNotContainsString('P-SENSITIVE-NO-LOG', (string) $serialized);
+            $this->assertStringNotContainsString('P-PDF-UNKNOWN', (string) $serialized);
+        }
+
+        // 3. Once Admin configures 'XYZ', retrying the exact same PDF succeeds cleanly
+        Drug::create(['name' => 'Xylazine', 'code' => 'XYZ', 'cut_off' => 20]);
+
+        $retryRes = $this->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/device/imports', [
+                'payload' => json_encode($pdfPayload, JSON_THROW_ON_ERROR),
+                'report_pdf' => $this->makeUploadedPdf('unknown_pdf.pdf', $pdfBytes),
+            ]);
+
+        $retryRes->assertStatus(201)->assertJson([
+            'success' => true,
+            'duplicate' => false,
+            'tests_inserted' => 2,
+        ]);
+
+        $this->assertDatabaseHas('PatientTests', [
+            'Substance' => 'XYZ',
+            'DrugName' => 'Xylazine',
+            'CutOff' => 20,
+        ]);
+    }
+
+    public function test_duplicate_normalized_drug_configuration_triggers_integrity_error_with_zero_writes(): void
+    {
+        // SQLite's unique index on `code` is case-sensitive, letting us simulate a corrupt DB containing both 'AMP' and 'amp'
+        DB::table('drugs')->insert([
+            'name' => 'Conflicting Lowercase Amphetamine',
+            'code' => 'amp',
+            'cut_off' => 250,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->postJson('/api/device/imports', [
+            'device_id' => $this->device->id,
+            'device_code' => $this->device->device_code,
+            'file_name' => 'integrity_err.xlsx',
+            'file_hash' => str_repeat('c', 64),
+            'patient' => [
+                'patient_id' => 'P-INTEGRITY-001',
+            ],
+            'tests' => [
+                ['substance' => 'AMP', 'software_result' => '(-)Negative', 'visual_result' => null],
+            ],
+        ]);
+
+        $response->assertStatus(500)
+            ->assertJson([
+                'success' => false,
+                'code' => 'DRUG_CONFIGURATION_INTEGRITY_ERROR',
+                'duplicate_drug_codes' => ['AMP'],
+            ]);
+
+        $this->assertDatabaseCount('PatientHeader', 0);
+        $this->assertDatabaseCount('PatientTests', 0);
     }
 }

@@ -155,14 +155,15 @@ class NotificationSecurityAndRegressionTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('Substance');
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
@@ -247,6 +248,11 @@ class NotificationSecurityAndRegressionTest extends TestCase
         LocationInspector::create(['location_id' => $this->loc2->id, 'user_id' => $this->inspector2->id, 'is_active' => true]);
         DeviceUser::create(['device_id' => $this->dev1->id, 'user_id' => $this->employee1->id, 'is_active' => true]);
         DeviceUser::create(['device_id' => $this->dev2->id, 'user_id' => $this->employee2->id, 'is_active' => true]);
+
+        DB::table('drugs')->insert([
+            ['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000, 'created_at' => now(), 'updated_at' => now()],
+            ['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50, 'created_at' => now(), 'updated_at' => now()],
+        ]);
     }
 
     protected function makeUser(string $first, string $last, string $role, string $email): User

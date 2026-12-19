@@ -23,9 +23,12 @@ export interface TestSubstancesTableProps {
     emptyMessage?: string;
 }
 
-export const formatCutOffDisplay = (cutOff?: number | null): string => {
+export const formatCutOffDisplay = (
+    cutOff?: number | null,
+    notConfiguredLabel = 'Not configured'
+): string => {
     if (cutOff === null || cutOff === undefined) {
-        return '—';
+        return notConfiguredLabel;
     }
 
     return `${cutOff} ng/mL`;
@@ -198,7 +201,16 @@ const TestSubstancesTable: React.FC<TestSubstancesTableProps> = ({
                                                 </Typography>
                                             </Box>
                                         ) : (
-                                            '—'
+                                            <Typography
+                                                component="span"
+                                                variant="caption"
+                                                sx={{
+                                                    color: textMuted,
+                                                    fontStyle: 'italic',
+                                                }}
+                                            >
+                                                {t('tests.notConfigured') || 'Not configured'}
+                                            </Typography>
                                         )}
                                     </TableCell>
                                     <TableCell

@@ -12,7 +12,6 @@ use App\Models\PatientHeader;
 use App\Models\PatientTest;
 use App\Models\User;
 use App\Services\DrugStatisticsService\DrugStatisticsService;
-use Database\Seeders\DrugSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -43,7 +42,10 @@ class DrugStatisticsTest extends TestCase
         DB::purge();
 
         $this->createSchema();
-        DrugSeeder::seedMasterDrugs();
+        Drug::create(['name' => 'Cocaine', 'code' => 'COC', 'cut_off' => 300]);
+        Drug::create(['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50]);
+        Drug::create(['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000]);
+        Drug::create(['name' => 'Fentanyl', 'code' => 'FEN', 'cut_off' => null]);
         $this->seedActorsAndLocations();
     }
 
@@ -112,7 +114,7 @@ class DrugStatisticsTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
@@ -136,8 +138,9 @@ class DrugStatisticsTest extends TestCase
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->increments('Id');
             $table->unsignedInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
             $table->string('Substance', 100);
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('SoftwareResult', 255)->nullable();
             $table->string('VisualResult', 255)->nullable();
             $table->dateTime('CreatedAt')->nullable();
@@ -210,10 +213,6 @@ class DrugStatisticsTest extends TestCase
 
     private function seedSampleData(): void
     {
-        $coc = Drug::where('code', 'COC')->firstOrFail();
-        $thc = Drug::where('code', 'THC')->firstOrFail();
-        $amp = Drug::where('code', 'AMP')->firstOrFail();
-
         // Location A — Sample 1 (Confirmed, 2026-12-01): COC positive, THC negative, AMP invalid
         $hA1 = DB::table('PatientHeader')->insertGetId([
             'PatientId' => 'P-A1',
@@ -222,9 +221,9 @@ class DrugStatisticsTest extends TestCase
             'Status' => 'Confirmed',
             'CreatedAt' => '2026-12-01 10:00:00',
         ]);
-        $this->insertTest($hA1, $coc->id, 'COC', '(+)Positive', '(+)Positive');
-        $this->insertTest($hA1, $thc->id, 'THC', '(-)Negative', '(-)Negative');
-        $this->insertTest($hA1, $amp->id, 'AMP', 'invalid', 'invalid');
+        $this->insertTest($hA1, 'COC', 'Cocaine', 300, '(+)Positive', '(+)Positive');
+        $this->insertTest($hA1, 'THC', 'Cannabinoid', 50, '(-)Negative', '(-)Negative');
+        $this->insertTest($hA1, 'AMP', 'Amphetamine', 1000, 'invalid', 'invalid');
 
         // Location A — Sample 2 (Confirmed, 2026-12-02): COC positive (software only — disagreement!), THC positive
         $hA2 = DB::table('PatientHeader')->insertGetId([
@@ -234,10 +233,10 @@ class DrugStatisticsTest extends TestCase
             'Status' => 'Confirmed',
             'CreatedAt' => '2026-12-02 11:00:00',
         ]);
-        $this->insertTest($hA2, $coc->id, 'COC', '(+)Positive', '(-)Negative');
-        $this->insertTest($hA2, $thc->id, 'THC', '(+)Positive', '(+)Positive');
+        $this->insertTest($hA2, 'COC', 'Cocaine', 300, '(+)Positive', '(-)Negative');
+        $this->insertTest($hA2, 'THC', 'Cannabinoid', 50, '(+)Positive', '(+)Positive');
 
-        // Location B — Sample 1 (Imported/Pending, 2026-12-02): THC positive, AMP positive, unmapped FEN negative
+        // Location B — Sample 1 (Imported/Pending, 2026-12-02): THC positive, AMP positive, legacy FEN negative (null snapshot)
         $hB1 = DB::table('PatientHeader')->insertGetId([
             'PatientId' => 'P-B1',
             'DeviceId' => $this->devB->id,
@@ -245,9 +244,9 @@ class DrugStatisticsTest extends TestCase
             'Status' => 'Imported',
             'CreatedAt' => '2026-12-02 14:00:00',
         ]);
-        $this->insertTest($hB1, $thc->id, 'THC', '(+)Positive', '(+)Positive');
-        $this->insertTest($hB1, $amp->id, 'AMP', '(+)Positive', '(+)Positive');
-        $this->insertTest($hB1, null, 'FEN', '(-)Negative', '(-)Negative');
+        $this->insertTest($hB1, 'THC', 'Cannabinoid', 50, '(+)Positive', '(+)Positive');
+        $this->insertTest($hB1, 'AMP', 'Amphetamine', 1000, '(+)Positive', '(+)Positive');
+        $this->insertTest($hB1, 'FEN', null, null, '(-)Negative', '(-)Negative');
 
         // Location B — Sample 2 (SentToHIS/Confirmed, 2026-12-03): THC positive, COC negative
         $hB2 = DB::table('PatientHeader')->insertGetId([
@@ -257,10 +256,10 @@ class DrugStatisticsTest extends TestCase
             'Status' => 'SentToHIS',
             'CreatedAt' => '2026-12-03 09:00:00',
         ]);
-        $this->insertTest($hB2, $thc->id, 'THC', '(+)Positive', '(+)Positive');
-        $this->insertTest($hB2, $coc->id, 'COC', '(-)Negative', '(-)Negative');
+        $this->insertTest($hB2, 'THC', 'Cannabinoid', 50, '(+)Positive', '(+)Positive');
+        $this->insertTest($hB2, 'COC', 'Cocaine', 300, '(-)Negative', '(-)Negative');
 
-        // Unassigned Location — Sample 1 (Imported, 2026-12-03): FEN positive (unmapped)
+        // Unassigned Location — Sample 1 (Imported, 2026-12-03): FEN positive (legacy null snapshot)
         $hU1 = DB::table('PatientHeader')->insertGetId([
             'PatientId' => 'P-U1',
             'DeviceId' => null,
@@ -268,15 +267,16 @@ class DrugStatisticsTest extends TestCase
             'Status' => 'Imported',
             'CreatedAt' => '2026-12-03 16:00:00',
         ]);
-        $this->insertTest($hU1, null, 'FEN', '(+)Positive', '(+)Positive');
+        $this->insertTest($hU1, 'FEN', null, null, '(+)Positive', '(+)Positive');
     }
 
-    private function insertTest(int $headerId, ?int $drugId, string $substance, ?string $sw, ?string $vis): void
+    private function insertTest(int $headerId, string $substance, ?string $drugName, ?int $cutOff, ?string $sw, ?string $vis): void
     {
         DB::table('PatientTests')->insert([
             'PatientHeaderId' => $headerId,
-            'DrugId' => $drugId,
             'Substance' => $substance,
+            'DrugName' => $drugName,
+            'CutOff' => $cutOff,
             'SoftwareResult' => $sw,
             'VisualResult' => $vis,
             'CreatedAt' => now(),
@@ -400,8 +400,7 @@ class DrugStatisticsTest extends TestCase
         // Heatmap highlights #1 cell per location
         $this->assertSame(2, $stats['heatmap']['maxPositive']);
         $heatmapLocA = collect($stats['heatmap']['locations'])->firstWhere('locationKey', 'loc:' . $this->locA->id);
-        $cocDrug = Drug::where('code', 'COC')->firstOrFail();
-        $this->assertTrue($heatmapLocA['cells']['drug:' . $cocDrug->id]['isLocationTop']);
+        $this->assertTrue($heatmapLocA['cells']['code:COC']['isLocationTop']);
     }
 
     public function test_filters_for_status_scope_date_range_location_and_drug(): void
@@ -428,8 +427,7 @@ class DrugStatisticsTest extends TestCase
         $this->assertSame('THC', $onlyLocB['kpis']['mostConsumedOverall']['drugCode']);
 
         // Drug filter: COC only
-        $coc = Drug::where('code', 'COC')->firstOrFail();
-        $onlyCoc = $service->getStatistics(['drugId' => $coc->id]);
+        $onlyCoc = $service->getStatistics(['drugCode' => 'COC']);
         $this->assertCount(1, $onlyCoc['allLocations']);
         $this->assertSame('COC', $onlyCoc['allLocations'][0]['drugCode']);
         $this->assertSame(3, $onlyCoc['allLocations'][0]['totalTested']);

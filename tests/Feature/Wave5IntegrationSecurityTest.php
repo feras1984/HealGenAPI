@@ -157,14 +157,15 @@ class Wave5IntegrationSecurityTest extends TestCase
             $table->id();
             $table->string('name', 150);
             $table->string('code', 50)->unique();
-            $table->unsignedInteger('cut_off');
+            $table->integer('cut_off')->nullable();
             $table->timestamps();
         });
 
         Schema::create('PatientTests', function (Blueprint $table) {
             $table->id('Id');
             $table->unsignedBigInteger('PatientHeaderId');
-            $table->unsignedBigInteger('DrugId')->nullable();
+            $table->string('DrugName', 150)->nullable();
+            $table->integer('CutOff')->nullable();
             $table->string('Substance')->nullable();
             $table->string('SoftwareResult')->nullable();
             $table->string('VisualResult')->nullable();
@@ -217,6 +218,11 @@ class Wave5IntegrationSecurityTest extends TestCase
     {
         $this->location1 = Location::create(['name' => 'Clinic Alpha', 'code' => 'LOC-A']);
         $this->location2 = Location::create(['name' => 'Clinic Beta', 'code' => 'LOC-B']);
+
+        DB::table('drugs')->insert([
+            ['name' => 'Amphetamine', 'code' => 'AMP', 'cut_off' => 1000, 'created_at' => now(), 'updated_at' => now()],
+            ['name' => 'Cannabinoid', 'code' => 'THC', 'cut_off' => 50, 'created_at' => now(), 'updated_at' => now()],
+        ]);
 
         $devType = DeviceType::create(['name' => 'HealGen D600']);
         $this->device1 = Device::create([

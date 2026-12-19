@@ -31,7 +31,7 @@ class DrugStatisticsController extends Controller
     {
         $this->authorizeAnalyticsRole($request);
 
-        $filters = $request->only(['locationId', 'dateFrom', 'dateTo', 'statusScope', 'drugId']);
+        $filters = $request->only(['locationId', 'dateFrom', 'dateTo', 'statusScope', 'drugCode']);
         $statistics = $this->drugStatisticsService->getStatistics($filters);
         $locations = LocationService::getLocations();
         $drugs = Drug::query()
@@ -41,7 +41,7 @@ class DrugStatisticsController extends Controller
                 'id' => (int) $d->id,
                 'name' => $d->name,
                 'code' => $d->code,
-                'cutOff' => (int) $d->cut_off,
+                'cutOff' => $d->cut_off !== null ? (int) $d->cut_off : null,
             ])
             ->values()
             ->all();
@@ -58,7 +58,7 @@ class DrugStatisticsController extends Controller
     {
         $this->authorizeAnalyticsRole($request);
 
-        $filters = $request->only(['locationId', 'dateFrom', 'dateTo', 'statusScope', 'drugId']);
+        $filters = $request->only(['locationId', 'dateFrom', 'dateTo', 'statusScope', 'drugCode']);
         $statistics = $this->drugStatisticsService->getStatistics($filters);
 
         return response()->json([

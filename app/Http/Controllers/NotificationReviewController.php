@@ -52,7 +52,7 @@ class NotificationReviewController extends Controller
             $patient = PatientHeader::with([
                 'device.location',
                 'device.deviceType',
-                'tests.drug',
+                'tests',
                 'file',
                 'latestInspectorAction.user.reference',
                 'latestSupervisorAction.user.reference',

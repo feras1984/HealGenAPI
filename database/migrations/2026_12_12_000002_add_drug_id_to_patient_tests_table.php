@@ -1,6 +1,5 @@
 <?php
 
-use App\Services\PatientService\PatientTestDrugBackfillService;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -48,10 +47,6 @@ return new class extends Migration
                         ->nullOnDelete();
                 });
             }
-        }
-
-        if (Schema::hasTable('drugs')) {
-            app(PatientTestDrugBackfillService::class)->backfill(false);
         }
     }
 

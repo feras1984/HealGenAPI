@@ -7,8 +7,8 @@
 #GET http://127.0.0.1:8000/api/his/patients/1
 #X-API-Key: EGdpng1IamgZRZ1dD9SB/EFQyN+XYyjdOcrKt93q6xo=
 
-#GET http://127.0.0.1:8080/api/his/patients/13/tests
-#X-API-Key: EGdpng1IamgZRZ1dD9SB/EFQyN+XYyjdOcrKt93q6xo=
+GET http://127.0.0.1:8080/api/his/patients/43/tests
+X-API-Key: EGdpng1IamgZRZ1dD9SB/EFQyN+XYyjdOcrKt93q6xo=
 
 #POST http://127.0.0.1:8000/api/his/patients/1/mark-sent
 #Accept: application/json

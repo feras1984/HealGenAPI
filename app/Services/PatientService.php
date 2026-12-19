@@ -20,7 +20,7 @@ class PatientService
     private const HEADER_RELATIONS = [
         'device.location',
         'device.deviceType',
-        'tests.drug',
+        'tests',
         'file',
         'latestInspectorAction.user.reference',
         'latestSupervisorAction.user.reference',
@@ -123,7 +123,6 @@ class PatientService
     public function getPatientTests(int $patientHeaderId): Collection
     {
         return PatientTest::query()
-            ->with('drug')
             ->where('PatientHeaderId', $patientHeaderId)
             ->orderBy('Id')
             ->get()

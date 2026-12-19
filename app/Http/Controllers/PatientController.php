@@ -53,7 +53,7 @@ class PatientController extends Controller
         $patient->load([
             'device.location',
             'device.deviceType',
-            'tests.drug',
+            'tests',
             'file',
             'latestInspectorAction.user.reference',
             'latestSupervisorAction.user.reference',
